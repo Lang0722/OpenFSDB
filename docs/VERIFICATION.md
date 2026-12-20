@@ -121,6 +121,15 @@ The value reader handles XList delta tables, VC-chain descriptors, BC1
 AB_BUS (pattern 5/0x18) and VHDL_CBUS (pattern 6) streams.  It was not
 validated against an oracle for 5.4/5.6/6.0 MDF layouts.
 
+**New false-positive warning (6.0):** `soc_ip_boundary.fsdb --values`
+currently exits 0 and emits 468 events for its 36 ids, but the FsdbReader
+oracle has 2,054,836 events for the same ids (total and per-id counts do not
+match; interpreted bytes differ).  The VC-chain scanner accepted a
+syntactically consistent start candidate (8 candidates exist; their total
+counts are 468, 543, 764, 768, 880, 1,813, 33,510) but none is the true
+stream.  Do not treat this rc=0 as a successful MDF value decode; the 6.0
+value-stream start/descriptor semantics are still unsolved.
+
 ## Other checks
 
 * A tree decompression candidate can be syntactically valid but start with a

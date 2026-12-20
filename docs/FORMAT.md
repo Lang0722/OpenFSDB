@@ -186,6 +186,14 @@ If no descriptor start can decode all blocks, `value_changes()` throws
 `Error("could not locate VC-chain descriptor start ...")`; it does not emit
 partial guessed values.
 
+**Known false-positive (discovered on 6.0 `soc_ip_boundary.fsdb`):** the
+chain scanner can find several internally consistent starts whose per-id
+counts are tiny (the observed candidates total 468..33,510).  The FsdbReader
+oracle for the same 36 ids has 2,054,836 events.  The first candidate that
+passes all block checks is wrong, yet the current `--values` path returns
+success and emits 468 events.  Treat 6.0 MDF value output as unverified
+until the descriptor start/count semantics are resolved.
+
 ## Maintainer tips
 
 * The oracle is a test-time tool only and lives outside this repository.
