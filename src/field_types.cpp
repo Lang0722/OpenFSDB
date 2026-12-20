@@ -225,6 +225,31 @@ bool parse_field_type_block(const std::vector<uint8_t> &fx, FieldTypeTable &out)
                 c.skip((size_t)(n * es));
                 continue;
             }
+            if (t == 0x0e) {
+                // FieldTypeBlk_ReadVector: packed vector type (Ghidra log).
+                uint8_t st = c.u8();
+                uint32_t fid = (st & 0x40) ? c.u32() : c.u16();
+                uint8_t bt = st & 0x30;
+                uint32_t base = bt == 0x10 ? c.u16() : bt == 0x20 ? c.u32() : c.u8();
+                auto rdw = [&](uint8_t bits) -> uint32_t {
+                    uint8_t m = st & bits;
+                    if (m == 0)
+                        return c.u8();
+                    if (m == 4 || m == 1)
+                        return c.u16();
+                    if (m == 8 || m == 2)
+                        return c.u32();
+                    throw Error("bad vector dimension width");
+                };
+                uint32_t d0 = rdw(0x0c);
+                uint32_t d1 = rdw(0x03);
+                ArrayType ad;
+                ad.kind = t;
+                ad.base = base;
+                ad.dims.emplace_back(d0, d1);
+                arrays[fid] = std::move(ad);
+                continue;
+            }
             if (t == 0x00) {
                 uint8_t st = c.u8();
                 (void)((st & 0x40) ? c.u32() : c.u16());
@@ -260,6 +285,8 @@ uint64_t FieldTypeTable::flatten_count(uint32_t type) const {
         return 1;
     }
     const ArrayType &ad = it->second;
+    if (ad.kind == 0x0e)
+        return 1; // packed vector: one flattened variable slot
     size_t dimensions = ad.dims.size();
     // 5.6 WRL arrays use a zero-width last dimension that is not a real
     // flattened variable slot.  Keep this historical correction explicit.

@@ -273,3 +273,21 @@ path `$trans_root.stream1` and total 5 exact variables against
   `512 + sorted_enum_rank` mapping fits riscv exactly but gives cpu.fsdb's
   six enums 512..517 instead of its oracle 515..520, so dtid assignment
   depends on more than the field-block enum order and was left unresolved.
+
+
+### 6.0 type 0x0e field-type vector (soc.fsdb)
+
+`ReadFieldTypeDef` dispatches token 0x0e to `FieldTypeBlk_ReadVector`:
+
+* flags byte (width masks for fid/base/dimensions)
+* field id (u16/u32 via 0x40 mask), base id (u8/u16/u32 via 0x30 mask)
+* two dimension endpoints, first via 0x0c mask, second via 0x03 mask
+  (width 0→u8, 4/1→u16, 8/2→u32)
+
+This is a packed vector type and contributes one flattened variable slot
+(not `abs(hi-lo)+1` slots).  Adding it clears the previous field-type parse
+failure in `soc.fsdb`; the file now parses 165 scopes and 4,322 of the
+oracle's 4,349 variables, but metadata is still mismatched (e.g. primitive
+type18 should be a 64-bit type7 view with lbit63; missing ids15/16), so it
+is recorded as partial only.  Both structural types and vector records are
+preserved in `FieldTypeTable::arrays` with their original kind.

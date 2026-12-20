@@ -156,5 +156,10 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
   present in order and match all compared fields except `dtid` for 97 enum
   variables (0 instead of 512..533).  The file header still reports 1,467
   declared records, so `--stats` prints its partial-coverage note.
+* `IDX/IP_Debug/minsoc/sim/soc.fsdb` (6.0 type7): adding the field-type
+  vector record (0x0e, `FieldTypeBlk_ReadVector`) allows parsing to proceed.
+  165 scopes match oracle; the decoder emits 4,322 vars versus oracle 4,349
+  and the metadata still diverges (first mismatch is `setting_offset`
+  missing its `[63:0]`/type7 view), so it is only a partial decode.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.
