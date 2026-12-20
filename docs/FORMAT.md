@@ -711,3 +711,15 @@ now maps ReadVCOnDemand pattern aliases 0x22/0x23 to code4, 0x19 to code10
 and 0x1a to code11 (original switch cases), and clock repeat rejects an
 expansion that exceeds descriptor count.
 
+### Round-37 dealias table clues
+
+Original symbols: VarManager::IsIdcodeAliased/GetAliasedIdcode and ffrDisk::
+ReadDealiasList / ReadAllDealiasListElem / ffrDumpDealiasTable.  Decompile:
+ReadDealiasList seek offset `*(u64*)(ffrData+0x4e8)`, then ReadDealiasListData
+reads u32 (must0) + u32 block count; ReadAllDealiasListElem consumes blocks via
+ReadAndDecmpTmpFileOneBlk and per-block 2-bit masks to read alias-id and
+canonical-id pairs (ReadFsdbVarIdcodeByMask).  GDB breakpoint on ReadDealiasList
+was not hit in riscv --limit0 or --events --limit1, so whether this path is
+used for the449 exact alias ids is unconfirmed. The195 non-copy ids are
+possibly bit/element aliases.
+

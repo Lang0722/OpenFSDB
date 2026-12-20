@@ -409,3 +409,24 @@ ReadVCOnDemand were added to the decoder:0x22/0x23->code4,0x19->code10,
 ev.size()+rep cannot exceed descriptor count (prevents OOM from wrong
 candidates).  Manifest remains37/37.
 
+## Round-37: alias infrastructure discovered for riscv zero-maxStart ids
+
+Riscv has644 oracle ids with maxStart=0. 449 of them are exact value-sequence
+copies of a decoded present id (hierarchical/interface aliases),195 are not
+simple copies.  The original library has an idcode alias/dealias subsystem:
+`VarManager::IsIdcodeAliased`, `GetAliasedIdcode`, `MDASPVarManager::
+GetIdcodeAliasInfo`, and `ffrDisk::ReadDealiasList`/`ReadAllDealiasListElem`/
+`ffrDumpDealiasTable`.
+
+Decompiled dealias reader: ReadDealiasList checks ffrData flags then seeks to
+`*(u64*)(ffrData+0x4e8)` and ReadDealiasListData reads u32 zero (begin mask),
+then u32 block count, then ReadAllDealiasListElem.  The latter reads blocks
+via ReadAndDecmpTmpFileOneBlk; inside each block a 2-bit flag byte selects how
+to read two idcodes (alias id, canonical id) with ReadFsdbVarIdcodeByMask.
+This is a plausible source for the449 exact aliases; the195 non-copy ids may
+be bit/element aliases.  GDB breakpoint on ffrDisk::ReadDealiasList did not
+hit during riscv `--limit 0` or `--events --limit 1` runs, so it is not yet
+confirmed whether this path is called during normal metadata/value load (or
+under another entry point).  Next target: trace callers/conditions of
+GetAliasedIdcode or read the dealias offset when fully loading.
+
