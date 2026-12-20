@@ -230,6 +230,13 @@ callbacks then returned; only SetBlk0/0 occurred during it.  The later
 block21/14656 SetBlk and callback jump occur after ID1 FINISH when the same
 thread reuses the scanbuf for another variable.  Previous claims attributing
 block21 to id1 are withdrawn: need per-call/thread isolation (FinishBreakpoint).
+Round-32: breakpoints on all four XTag delta callback variants inside id1's
+ReadVCOnDemand call total only13 callbacks (simplified13, others0), then the
+call returns; the same limit10000 run still prints3301 vc lines for id1 (full
+oracle624729).  So most id1 values come from another path (likely
+ReadVCOnDemand_VisibleSignals/ffrReadVCOnDemand_VisibleSignals or cache
+expansion), not the disk ReadVCOnDemand call.  Need trace that visible-signal
+path next.
 
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples

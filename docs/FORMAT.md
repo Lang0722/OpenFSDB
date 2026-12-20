@@ -461,6 +461,25 @@ Also with full --limit100000000, top-level ReadVCOnDemand was called only 35
 times total, once per selected id; id1 once.  How the remainder of id1's
 624729 oracle events is produced after its one call (only13 callbacks in
 limit10000 run) still needs tracing per-call with thread isolation.
+### Round-32: id1 call has only13 delta callbacks but emits3301 events
+
+Using GDB Python breakpoints on all four delta callback entry points
+(`HasReduce_simplified`, `HasReduce`, `NoReduce`, `Mixed`) while delimiting
+id1's ReadVCOnDemand call with a same-thread FinishBreakpoint shows:
+counts = simplified13, HasReduce0, NoReduce0, Mixed0; then ID1 FINISH.
+So id1's disk ReadVCOnDemand invocation really processes only13 delta
+callbacks.  Yet the same `--events --limit10000` run prints 3301 `vc` lines
+for id1 (and the full oracle run has624729 id1 events).
+
+Therefore the disk `ffrDisk::ReadVCOnDemand` call is not where most id1
+values come from.  A second value retrieval path exists (candidates:
+`ffrRealObject::ReadVCOnDemand_VisibleSignals(ffrVar*, ...)`,
+`ffrReadVCOnDemand_VisibleSignals(...)`, or a VC cache path) that expands
+the 13 loaded changes across the requested xtag range / delivers the rest.
+Next target: break on the visible-signal read entry points for id1 and count
+calls/returned bytes.  The value-stream semantics must be understood on that
+path too, not just ReadVCOnDemand.
+
 
 ## Maintainer tips
 
