@@ -186,6 +186,13 @@ If no descriptor start can decode all blocks, `value_changes()` throws
 `Error("could not locate VC-chain descriptor start ...")`; it does not emit
 partial guessed values.
 
+**Legacy 4.x/2.3 value data:** `--values` fails before decoding (`XList
+block eof` for sample/fulldump, `empty XList delta table` for ahb32).
+`close=0` is used for legacy layouts because header_size_units is 0, and
+the 5.x XList pointer at close+0x78 is not an XList offset in these files
+(it is 10 for 4.3, overlapping the simulator-version string, and 0 for
+2.3).  Legacy value format is not implemented.
+
 **Known false-positive (discovered on 6.0 `soc_ip_boundary.fsdb`):** the
 chain scanner can find several internally consistent starts whose per-id
 counts are tiny (the observed candidates total 468..33,510).  The FsdbReader

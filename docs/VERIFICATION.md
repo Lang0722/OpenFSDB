@@ -128,6 +128,14 @@ The value reader handles XList delta tables, VC-chain descriptors, BC1
 AB_BUS (pattern 5/0x18) and VHDL_CBUS (pattern 6) streams.  It was not
 validated against an oracle for 5.4/5.6/6.0 MDF layouts.
 
+Legacy 4.x/2.3 value decoding is also unsupported.  Probing the newly
+parsed legacy samples gives: `sample.fsdb` -> XList block eof;
+`fulldump.fsdb` -> XList block eof; `ahb32.bus.fsdb` -> empty XList delta
+table.  Their header has no usable 5.x header-size, so the current value
+reader's `close=H=0`, `xoff=load_u64(close+0x78)` reads 10 or 0 (the 4.3
+bytes at 0x78 are actually part of the simulator-version string) rather than
+an XList offset.  Values remain metadata-only coverage.
+
 **New false-positive warning (6.0):** `soc_ip_boundary.fsdb --values`
 currently exits 0 and emits 468 events for its 36 ids, but the FsdbReader
 oracle has 2,054,836 events for the same ids (total and per-id counts do not
