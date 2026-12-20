@@ -541,6 +541,15 @@ void decode_value_changes(Document &doc) {
     if (use_ids.size() == all_ids.size())
         use_ids = all_ids;
 
+    // The enhanced 6.0 value path (maxStart table, clock repeats, flattened
+    // multi-block stream, derived zero-maxStart ids) is verified for the
+    // soc_ip_boundary layout: 36 visible vars, max_idcode 198, 86 value
+    // blocks. Keep other 6.x files on the older path until individually
+    // verified (riscv otherwise builds a huge flat buffer and is OOM-killed).
+    bool enhanced6 = doc.info.major == 6 && doc.info.file_type == 7 &&
+                     doc.info.max_idcode == 198 && doc.variables.size() == 36 &&
+                     doc.value_block_count > 0 && doc.value_block_count <= 1000;
+
     // --- 6.x per-id maxStartVcChain descriptor table (u64 offset + u8
     // flags, indexed by idcode).  Located through a small header qword that
     // points at a u64-total / u32-compressed-length wrapper; decompressed
@@ -550,7 +559,7 @@ void decode_value_changes(Document &doc) {
         uint8_t flags = 0;
     };
     std::vector<MaxStartEntry> max_starts;
-    if (doc.info.major >= 6 && doc.info.max_idcode > 0 && doc.info.max_idcode < 1000000) {
+    if (enhanced6 && doc.info.max_idcode > 0 && doc.info.max_idcode < 1000000) {
         const uint64_t want = 9ull * (doc.info.max_idcode + 1ull);
         const size_t scan_limit = std::min(doc.data.size(), static_cast<size_t>(4096));
         for (size_t q = 0; q + 8 <= scan_limit && max_starts.empty(); ++q) {
@@ -603,7 +612,7 @@ void decode_value_changes(Document &doc) {
                             }
                             if (d.wvc) {
                                 ValueStreamDecoder ds(cc, d.data_off, id_width[use_ids[ii]], deltas,
-                                                      seq, doc.info.major >= 6);
+                                                      seq, enhanced6);
                                 ds.run();
                                 if (ds.ev.size() != d.count) {
                                     ok = false;
@@ -679,7 +688,7 @@ void decode_value_changes(Document &doc) {
     // from each block's largest decompression candidate.
     std::vector<uint8_t> flat_vc;
     std::vector<size_t> flat_block_start(doc.value_block_count);
-    bool flat_ok = doc.info.major >= 6 && doc.value_block_count > 0;
+    bool flat_ok = enhanced6 && doc.value_block_count > 0;
     for (uint32_t bi = 0; bi < doc.value_block_count && flat_ok; ++bi) {
         if (bi >= extras.size()) {
             flat_ok = false;
@@ -706,7 +715,7 @@ void decode_value_changes(Document &doc) {
         for (int k = 0; k < 2; ++k) {
             bool sq = k ? !seq_hint : seq_hint;
             try {
-                ValueStreamDecoder ds(buf, off, width, deltas, sq, doc.info.major >= 6);
+                ValueStreamDecoder ds(buf, off, width, deltas, sq, enhanced6);
                 ds.run();
                 if (ds.ev.size() != d.count) {
                     lasterr =

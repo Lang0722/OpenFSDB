@@ -380,3 +380,10 @@ vc_dt,bytes), sha256
 `fec94ae6d5d37d4a6c26bd5d05b3ea3dcea2282259b5f30cca0a53e43b5c8fea`.
 Manifest is now **37/37 PASS**.
 
+The enhanced6.0 value path is gated to the verified soc_ip_boundary layout
+(`major6,type7,max_idcode198,36 vars,86 value blocks`).  Retesting riscv6.0
+after the gate gives the old clean failure (`could not locate VC-chain
+descriptor start (extra blocks=204,n_vc=203)`), not the OOM/kill observed
+when the flat-buffer path was applied globally.  Other6.x files remain on
+the older (unverified) path.
+
