@@ -387,3 +387,25 @@ descriptor start (extra blocks=204,n_vc=203)`), not the OOM/kill observed
 when the flat-buffer path was applied globally.  Other6.x files remain on
 the older (unverified) path.
 
+## Round-36: riscv6.0 also has a maxStart table; partial with opt-in
+
+A helper scan found the same 9-byte maxStart table signature in test3
+(max_idcode27788 ->250101 bytes), soc (2718 ->24471) and riscv (1415 ->12744)
+plus the header qword at1040.  So maxStart is a general 6.x mechanism, not
+soc_ip-specific.  With the enhanced path globally enabled, riscv reached
+3,157,369 events over728 ids; 726 ids were field-for-field oracle-exact and
+two type63/bpb2 (`file_name`-like) ids differed.  The oracle has9,398,702
+events and1372 ids: 644 expected ids have maxStart=0; 449 of those have
+exactly the same event sequence as a decoded present id (interface/hierarchy
+aliases), and195 are not simple copies (probably bit-slice/derived views).
+Default gating therefore remains: enhanced path is used only for the
+verified soc_ip_boundary layout; `FSDB_ENHANCED6_ANY=1` opts in for
+experimental probing.  With opt-in, riscv produces the partial3,157,369
+events; without it, riscv returns to the old clean failure.  test3 with the
+global path was OOM-killed(rc137) and soc stayed on the old failure, so
+enabling globally is unsafe.  Version2 of the opcode aliases in the original
+ReadVCOnDemand were added to the decoder:0x22/0x23->code4,0x19->code10,
+0x1a->code11 (needed for riscv block192).  Clock repeat now guards that
+ev.size()+rep cannot exceed descriptor count (prevents OOM from wrong
+candidates).  Manifest remains37/37.
+

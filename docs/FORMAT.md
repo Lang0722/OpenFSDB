@@ -698,3 +698,16 @@ them):
   full `soc_ip_boundary` output (2,054,836 events,36 ids) is oracle-exact
   (manifest `socip_val`).  The earlier fail-closed notes above are historical.
 
+### Round-36 generalized 6.x notes
+
+maxStart tables exist for riscv (1415 max_id ->12744 bytes), large soc
+(2718 ->24471) and test3 (27788 ->250101), same header qword1040 and9-byte
+entries.  Using maxStart+flat blocks+clock repeats globally makes riscv
+produce 3,157,369 events /728 ids (726 exact); 644 missing ids have
+maxStart=0 (449 exact aliases to decoded ids,195 non-copy likely slices),
+so it remains partial and opt-in via FSDB_ENHANCED6_ANY=1.  Global enable
+OOMs test3; default gate stays to the verified soc_ip layout.  Decoder also
+now maps ReadVCOnDemand pattern aliases 0x22/0x23 to code4, 0x19 to code10
+and 0x1a to code11 (original switch cases), and clock repeat rejects an
+expansion that exceeds descriptor count.
+
