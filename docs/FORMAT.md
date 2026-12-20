@@ -365,6 +365,27 @@ multi-block chain transition.  Next target is the caller's next-block state
 (where block21/offset14656 comes from), and then joining all chunks.
 
 
+### Round-27: next block idx/off comes from VCC nodes
+
+Decompiled `ffrRealObject::LoadSignalLOD_ReadVC` (0x4a4dca) which drives
+value loading.  Its VCCMinHeap contains many `VCCMinHeapElem` nodes; for each
+popped node it calls `ReadVCOnDemand(this, local_40, &elem, ...)`.  Inside
+ReadVCOnDemand, the block index and offset are not read from flat ffrVar
+fields but via virtual accessors on a node object `puVar13` obtained by
+`(**interface+0x1f0)(*param_2)`:
+
+* accessor `interface+0xa8` -> block_idx (uVar11)
+* accessor `interface+0xb0` -> block_off (uVar10)
+* `VarPtrGetVCFSDBIdx` / accessor `0xa0` -> file/session index
+
+Then `SetBlkIdxBlkOff(scanbuf, blk_idx, blk_off, idx)` sets up the chunk.
+Thus block0->block21->block21 sequences are separate VCCMinHeap nodes popped
+in order.  Next target is `LoadSignalLOD_InsertMinHeap` / the per-variable
+VCC node chain: where nodes for block21/off14656 are enumerated and how their
+block_idx/off fields are encoded on disk.  That chain (not one descriptor)
+defines the full value stream for a6.0 variable.
+
+
 ## Maintainer tips
 
 * The oracle is a test-time tool only and lives outside this repository.
