@@ -40,6 +40,9 @@ JSONL for every variable unless noted otherwise.
 | `analog.fsdb` (HSPICE) | 5.8, type 1 | 1 | 0 | 6 | 6 | metadata exact |
 | `xa.fsdb` (XA) | 5.0, type 1 | 1 | 235 | 495 | 495 | idcode,name,path,lbit,rbit,type,dtid exact; extra==bpb |
 | `multi_core/design.fsdb` | 5.3 | 38 | 76 | 38 | 38 | idcode,name,path,lbit,rbit,dtid,type exact (candidate-scoring fix) |
+| `nCompare/Gold/pat101.fsdb` | 5.0 | 1 | 9 | 127 | 83 | idcode,name,path,lbit,rbit,dtid,type,scope names,var_start exact (candidate-scoring fix) |
+| `nCompare/Gold/pat102.fsdb` | 5.0 | 1 | 9 | 127 | 83 | same, exact (candidate-scoring fix) |
+| `PLI_memory/eg.fsdb` | 5.1, type 7 | 1 | 2 | 24 | 24 | idcode,name,path,lbit,rbit,dtid,type,scope names,var_start exact (candidate-scoring fix; was 13/24) |
 | `ace_latency_throughput.fsdb` | 5.4 | 1 | 726 | 19,253 | 12,801 | idcode,name,path,lbit,rbit,dtid,type exact |
 | `cpu.fsdb` | 5.6 | 2 | 89 | 1,123 | 899 | idcode,name,path,lbit,rbit,type,dir exact |
 | `soc_ip_boundary.fsdb` | 6.0, type 7 | 1 | 75 | 36 | 36 | exact |
@@ -69,7 +72,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 18 manifest hashes passed after the refactor.
+All 21 manifest hashes passed after the refactor and candidate-scoring fixes.
 
 | sample | oracle events | result |
 |---|---:|---|
@@ -90,9 +93,11 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
 * A tree decompression candidate can be syntactically valid but start with a
   wrong byte (e.g. `0x2a` before the real `0xfe` token) and produce made-up
   binary scope names.  The tree-candidate scorer now prefers candidates whose
-  scope names are printable.  This recovered the previously failing
-  `demo/hwsw_debug/multi_core/design.fsdb` (5.3, 38 trees, 76 scopes, 38 vars
-  exact against oracle) and makes the malformed 5.4 `fsdbw.fsdb` fail loudly
+  scope names are printable.  This recovered `demo/hwsw_debug/multi_core/design.fsdb`
+  (5.3, 38 trees, 76 scopes, 38 vars exact), the Gold `pat101`/`pat102`
+  samples (5.0, 9 scopes, 127 vars exact; previously 4 scopes/0 vars) and
+  `PLI_memory/eg.fsdb` (5.1 type7, 2 scopes, 24 vars exact; previously
+  13/24 vars).  It also makes the malformed 5.4 `fsdbw.fsdb` fail loudly
   instead of printing garbage partial metadata.
 * After the main refactor, the old vs new CLI outputs had identical SHA-256
   for the 16 pre-refactor baseline invocations.  The refactored binary and
