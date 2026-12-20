@@ -195,6 +195,14 @@ loaded sequentially into the same scanbuf buffer.  Our linear ValueStreamDecoder
 never performs this block-chain transition.  Next target: reverse where
 LoadSignalLOD_ReadVC gets the next block idx/offset state.
 
+Round-27: LoadSignalLOD_ReadVC decomp shows ReadVCOnDemand gets block idx/off
+from `puVar13` virtual accessors 0xa8/0xb0 (node object from
+`interface+0x1f0(*param_2)`); `SetBlkIdxBlkOff(scanbuf, idx, off, session)`
+then sets the chunk.  LoadSignalLOD_ReadVC pops VCCMinHeap nodes via
+RemoveMinElem, so block0->block21->block21 are separate nodes.  The next
+target is LoadSignalLOD_InsertMinHeap / the per-variable VCC node chain that
+enumerates them and their on-disk encoding.
+
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates
