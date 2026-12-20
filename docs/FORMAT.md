@@ -287,7 +287,12 @@ path `$trans_root.stream1` and total 5 exact variables against
 This is a packed vector type and contributes one flattened variable slot
 (not `abs(hi-lo)+1` slots).  Adding it clears the previous field-type parse
 failure in `soc.fsdb`; the file now parses 165 scopes and 4,322 of the
-oracle's 4,349 variables, but metadata is still mismatched (e.g. primitive
-type18 should be a 64-bit type7 view with lbit63; missing ids15/16), so it
-is recorded as partial only.  Both structural types and vector records are
-preserved in `FieldTypeTable::arrays` with their original kind.
+oracle's 4,349 variables.  Primitive field mappings observed in the oracle
+are: value 18 → type7/lbit63 (setting_offset), value 10 → type1/lbit31
+(uvmHandle/xi/yi), and member tag 3 → type32.  Those match the oracle's
+special type counts; the remaining 22 type15 + 5 type4 variables are absent
+because some d5 local indexes do not match the field member prefix (e.g.
+scope `uvm_custom_install_recording` has local indexes 15/16 for a 5-member
+field).  The file remains a partial decode.  Both structural types and
+vector records are preserved in `FieldTypeTable::arrays` with their original
+kind.

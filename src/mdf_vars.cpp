@@ -496,6 +496,12 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
             if (member.value == 8) {
                 lb = 31;
                 rb = 0;
+            } else if (member.value == 10) {
+                lb = 31;
+                rb = 0;
+            } else if (member.value == 18) {
+                lb = 63;
+                rb = 0;
             }
         } else {
             auto ait = doc.field_types.arrays.find(member.value);
@@ -517,7 +523,11 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
         var.idcode = ids[r];
         var.name = name;
         var.path = scope.path + "." + name;
-        var.type = member.tag == 2 ? 15 : 4;
+        var.type = member.tag == 2 ? 15 : (member.tag == 3 ? 32 : 4);
+        if (member.value == 10)
+            var.type = 1;
+        if (member.value == 18)
+            var.type = 7;
         var.lbit = lb;
         var.rbit = rb;
         var.dir = member.dir;

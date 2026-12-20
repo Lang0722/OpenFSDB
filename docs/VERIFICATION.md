@@ -159,7 +159,11 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
 * `IDX/IP_Debug/minsoc/sim/soc.fsdb` (6.0 type7): adding the field-type
   vector record (0x0e, `FieldTypeBlk_ReadVector`) allows parsing to proceed.
   165 scopes match oracle; the decoder emits 4,322 vars versus oracle 4,349
-  and the metadata still diverges (first mismatch is `setting_offset`
-  missing its `[63:0]`/type7 view), so it is only a partial decode.
+  and is still partial.  Primitive field mappings now match the oracle's
+  special views (`member.value 18` → type7/lbit63, `10` → type1/lbit31,
+  `member.tag 3` → type32), producing the oracle's 52 type32, 3 type1 and
+  1 type7 variables.  The remaining count gap is 22 type15 + 5 type4 vars
+  from scopes whose d5 local indices do not match the field member prefix
+  (e.g. `uvm_custom_install_recording` local15/16, `minsoc_top_0` 116/140).
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.
