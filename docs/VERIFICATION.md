@@ -161,6 +161,17 @@ tree-visible vars (file declares198).  Thus the "one descriptor per use_id
 and consume all bytes" assumption is invalid; a per-variable offset map is
 required.  This is the current blocker and the next implementation target.
 
+Decoded the maxStart table itself: header u64 at0x410 -> wrapper at58451
+(u64 644 = u32 clen632+12), compressed bytes 58463..59094 decompress to
+1791 bytes = 199 entries of u64 offset + u8 flags.  Indexing by idcode
+reproduces the GDB runtime offsets exactly (id1=1 ... id38=440, id197=2099,
+id198=2116); id7,id14,id39 have zero and are the special on-demand cases.
+Applying the table reaches block0 (id1 descriptor offset1, count624729) but
+the current ValueStreamDecoder fails on block0's first byte 0x06
+("implausible value bit count" / only 1 of3 block0 series score), so the
+6.0 block stream encoding still needs reversal.  Experimental code was
+reverted; fail-closed guard stays.
+
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates

@@ -264,6 +264,46 @@ breakpoint on `ReadMaxStartVCChainLogUOff2_GetOneEntry` did not hit during
 whether the preload path calls the function under a different symbol) is
 still to be confirmed.
 
+### Decoded 6.0 soc_ip maxStart table (round 23 breakthrough)
+
+The actual preload path is
+`ReadMaxStartVCChainLogUOff2_ToFullVarHolder(ffrVCFile*, char)` (not the
+`GetOneEntry` helper) and calls `ReadOneVCChainEntry2` once per idcode in a
+loop of 199 entries (`ffrVCFile+0x80=199`, `+0x8c=1`).  Runtime fields:
+`+0x10=5`, `+0x14=6`, `+0x70=58451`, `+0x78=1`, `+0x79=1`, `+0x7a=1`,
+`+0x9c=0`, header low dword `0x3c=60`.  Since `+0x7a != 0` and
+`*(uint*)(ffrVCFile) > 0x16`, each entry is **u64 descriptor offset + u8
+flags**.  (An extra byte is read only when `+0x8c > 1`; not here.)
+
+The block is pointed at by a u64 in the file header at offset 0x410:
+`58451`.  Its wrapper is u64 total `644` = compressed_length `632` + 12,
+then the compressed bytes at 58463 (length 632).  Decompression gives
+candidates of 811 and **1791 = 9*199 bytes**; the 1791-byte candidate is the
+maxStart table.  (The layout scanner's usual `(u64 off,u32 len)` pair does
+not represent this table; its wrapper is u64 total, u32 clen, data.)
+
+Entry 0 is a zero placeholder; entries are indexed by **idcode** and the
+original calls `VarManager::GetVarHolderByIdcode(index)`.  Example decoded
+values matching the GDB offsets: id1=1, 2=15, 3=27, 4=41, 5=58, 6=58,
+7=0, 8=66, ..., 38=440, 39=0, ..., 197=2099, 198=2116.  Ids 7,14,39 have
+maxStart=0 and were precisely the three selected ids missing from the
+`ReadNavDBWithVC` GDB trace; they use a special on-demand path.  Duplicate
+offsets (5/6,12/13,20/21) show aliased slices.  This table is the real
+per-variable descriptor map and replaces the invalid "one sequential
+descriptor per use_id" assumption.
+
+With the table applied, the non-WVC descriptor for id1 (offset1,
+count=624729, vclog=0) points to block0 offset0.  Block0's valid candidate
+(455 bytes from extra offset 9594) starts with byte 0x06, but the current
+`ValueStreamDecoder` code6 (VHDL_CBUS: u8 + u32 bits) reads bits
+0x01010231 > 1<<20 and fails "implausible value bit count"; original decode
+therefore uses a different block0 stream layout/handler.  An experimental
+maxStart-indexed candidate reached "bad VC block candidate" (block0 score
+1/3) and then fell back to the old false positive; code was reverted so the
+fail-closed guard remains.  Next target: reverse block0's actual BCN
+stream for 6.0 (the GDB breakpoint on VHDL_CBUS read was not hit in the
+limited trace; further dispatch tracing is needed).
+
 
 ## Maintainer tips
 
