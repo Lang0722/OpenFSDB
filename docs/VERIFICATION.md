@@ -220,6 +220,17 @@ Within that array p+0x60 qword has high dword21 (block_idx) and p+0x70 is
 chain is stored as an array of ffrVCCTNRNodeUnion subnodes in the type0xc
 container.  Need map the0x28-byte fields via NavDBGetBlkIdx/Off getters.
 
+Round-31 CORRECTION: disassembly shows getter offsets are different: if
+node byte0&1==0, block_idx=+0x20, block_off=+0x24, session=(u16>>1)&0x3ff;
+if &1 and type2/3/6, q=u64(node+0x20), block_idx=u32(q+0x24),
+block_off=u32(q+0x30).  id1 node b0=0x05 gave idx0/off0.  The round-30
+q+0x60/0x70 numbers are not getter fields and are withdrawn.  GDB Python
+FinishBreakpoint showed id1's ReadVCOnDemand call processed exactly13
+callbacks then returned; only SetBlk0/0 occurred during it.  The later
+block21/14656 SetBlk and callback jump occur after ID1 FINISH when the same
+thread reuses the scanbuf for another variable.  Previous claims attributing
+block21 to id1 are withdrawn: need per-call/thread isolation (FinishBreakpoint).
+
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates

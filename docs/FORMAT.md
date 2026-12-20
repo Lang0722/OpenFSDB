@@ -431,6 +431,37 @@ fly.  Next target: exact 0x28-byte subnode field map via the
 NavDBGetBlkIdx/NavDBGetBlkOff getters and the container array count/base
 fields.
 
+### Round-31 CORRECTION: getter offsets and scanbuf reuse
+
+Round-30's claim that the values at pointer+0x60/+0x70 were blk_idx/blk_off is
+withdrawn.  Disassembly of the real getters gives the field map for a
+`ffrVCCTNRNodeUnion` node `n` (byte0 = b0, type t=(b0>>1)&0x3f):
+
+* if `(b0&1)==0`: block_idx=u32(n+0x20), block_off=u32(n+0x24), session=
+  (u16(n)>>1)&0x3ff, type?; startX=u32(n+8)/u32(n+0xc), close=u32(n+0x10)/
+  u32(n+0x14), max_delta=u32(n+0x18)/u32(n+0x1c), count=u32(n+4).
+* if `(b0&1)==1`: only types2,3,6 use the pointer path
+  q=u64(n+0x20), block_idx=u32(q+0x24), block_off=u32(q+0x30), session=0;
+  types0,1,4,5 return0 for block fields.
+
+The id1 node had b0=0x05 (type2, pointer path): q=node+0x20 pointer
+0x...f2a0, q+0x24=0 and q+0x30=0, giving block_idx0/off0.  The round-30
+"21/14656" bytes were unrelated (we had misread q+0x60/+0x70).
+
+GDB Python FinishBreakpoint also showed that id1's `ReadVCOnDemand` call on
+that thread processed exactly **13** HasReduce_simplified callbacks and then
+returned ("ID1 FINISH").  During the call only SetBlk 0/0 and no block21 SetBlk
+occurred.  The later block21/14656 SetBlk and callback cursor jump on the same
+scanbuf happen after ID1 FINISH when the same thread reuses the scanbuf for
+another variable.  Therefore earlier claims that block21/14656 is part of
+id1's stream are withdrawn: filtering only by scanbuf pointer conflates
+successive variables.  Future traces must delimit the actual ReadVCOnDemand
+call (thread + FinishBreakpoint), not just compare scanbuf addresses.
+Also with full --limit100000000, top-level ReadVCOnDemand was called only 35
+times total, once per selected id; id1 once.  How the remainder of id1's
+624729 oracle events is produced after its one call (only13 callbacks in
+limit10000 run) still needs tracing per-call with thread isolation.
+
 ## Maintainer tips
 
 * The oracle is a test-time tool only and lives outside this repository.
