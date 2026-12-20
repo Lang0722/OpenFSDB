@@ -730,3 +730,9 @@ GDB FinishBreakpoint over VarManager::GetAliasedIdcode for riscv metadata:
 dealias-table path is not the source of the449 exact-copy zero-maxStart ids;
 that hypothesis is rejected.
 
+### Round-39 riscv alias path negative
+
+`--events --limit10000` GDB log: top-level ffrDisk::ReadVCOnDemand called729
+times; ids89/93/115 (maxStart=0) were never called.  Thus missing alias ids
+are served above ReadVCOnDemand, not by re-reading a hidden descriptor.
+

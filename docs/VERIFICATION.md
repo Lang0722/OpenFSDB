@@ -441,3 +441,14 @@ hypothesis is withdrawn.  The dealias table appears irrelevant for this file
 (or not the mapping source).  The source of the449 copies and195 non-copy
 views remains to be traced; do not use the dealias table for them.
 
+## Round-39: riscv alias ids bypass ReadVCOnDemand
+
+GDB logged every top-level `ffrDisk::ReadVCOnDemand` call during a riscv
+`--events --limit10000` run: 729 calls total.  Missing public ids that have
+zero maxStart (e.g.89,93,115) had **0** ReadVCOnDemand calls, while decoded
+ids (e.g.1352) had1.  So the449 exact-copy aliases (and195 non-copy views)
+never reach the disk ReadVCOnDemand path at all; they are supplied by another
+layer above it.  Next target is tracing the high-level iterator return for
+one missing id (ffrTimeBasedVCIterOne::ffrGetVarIdcodeXTagVCSeqNum) to find
+which cached/aliased object it reads.  Default gating keeps riscv fail-closed.
+
