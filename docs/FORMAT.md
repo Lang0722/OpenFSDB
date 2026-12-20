@@ -248,3 +248,25 @@ relation variables at offset 1) is root-level; the following section (one
 stream variable, id5) belongs to the first scope `$trans_root`, giving the
 path `$trans_root.stream1` and total 5 exact variables against
 `fsdbdebug -tree`.
+
+
+### 6.0 MDF expansion details (from riscv.fsdb)
+
+* `ArrayType.kind == 0x10` stores unpacked dimensions from first to last
+  (`dims[0] = (first, second)`).  Element order follows that direction, e.g.
+  `(0,3)` expands to index 0,1,2,3.  The older kind 0x0f behavior is
+  unchanged (highest first).
+* An unpacked array whose base is a struct repeats the struct's member names
+  for every element (oracle names are the member names only).  `dir` and
+  bpb come from the outer `FieldMember`.
+* An unpacked array whose base is primitive expands one variable per element
+  (`name[0]`, `name[1]`, ...); element width comes from the base type.
+* Field type value 19 is a string: Verdi reports `type=63` and `bpb=2`.
+* A second var block (high word of scope var_start = 1) can hold 0x3e
+  assertion variables (oracle `type=62`).  Sections are addressed by each
+  scope's var_start in block 1 and are 0xff-terminated.  Records use the
+  classic variable header (`name`, bit flags, idcode, extra byte) followed
+  by six reserved bytes.  On riscv this yields the final 36 variables;
+  idcode/name/path/lbit/rbit/type/dir/bpb match oracle, `dtid=0`.
+* Remaining riscv gap: 97 enum variables have oracle dtid 512..521 while
+  this decoder stores 0.  All other oracle fields match.

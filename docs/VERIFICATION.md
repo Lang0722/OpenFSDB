@@ -63,9 +63,14 @@ fixed-size (standard-layout) path now load the field-type table as well.
 Previously only the fallback layout path loaded it.  This unlocked
 `VIA/demo/waveform/modport.fsdb` (5.8 type0): 12 scopes, 24 vars exact
 against the JSON FsdbReader oracle (all public fields plus dir/bpb).  The
-6.0 `riscv.fsdb` also becomes parseable (155 scopes matching oracle) but is
-still partial: 1,316 of 1,467 declared vars decoded, so it is not listed as
-exact.
+6.0 `riscv.fsdb` also becomes parseable: its 155 scopes match oracle and its
+full 1,410-variable oracle list is now emitted in order.  `idcode`, `name`,
+`path`, `lbit`, `rbit`, `type`, `dir` and `bpb` match all 1,410 variables;
+97 enum-typed variables still carry `dtid=0` instead of oracle dtids
+512..521, so it is not listed as a full metadata-exact hash.  Reaching this
+required three missing MDF expansion rules: arrays of structs, unpacked
+primitive-element arrays (both with kind-0x10 dimension order), and the
+6.0 block-1 `0x3e` (type 62) assertion-variable stream.
 
 `multiProtocol/novas.fsdb` (5.8 digital) now decodes its event-tree scope
 dialect: event scopes with one-string names plus `0x5a` event scopes (extra
@@ -147,7 +152,9 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
   previous-version file.  The comparison covers 250 scope paths, 1,094
   event variables in order (idcode, name, path, lbit, rbit, dtid); the
   variable `type` is the raw 0x26 event-variable token.
-* `riscv.fsdb` (6.0): scopes match oracle (155/155) but only 1,316 of
-  1,467 declared variables are decoded.
+* `riscv.fsdb` (6.0): the oracle's 155 scopes and 1,410 variables are all
+  present in order and match all compared fields except `dtid` for 97 enum
+  variables (0 instead of 512..521).  The file header still reports 1,467
+  declared records, so `--stats` prints its partial-coverage note.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.

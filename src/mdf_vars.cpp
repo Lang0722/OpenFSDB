@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "classic_vars.hpp"
 #include "codec.hpp"
 #include "decompression.hpp"
 
@@ -387,7 +388,13 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
                     base_rbit = static_cast<int>(base_it->second.dims[0].second);
                 }
                 for (uint64_t j = 0; j < count; ++j) {
-                    std::string name = member.name + "[" + std::to_string(hi - j) + "]" + "[" +
+                    uint64_t element =
+                        array_it->second.kind == 0x10
+                            ? (array_it->second.dims[0].first <= array_it->second.dims[0].second
+                                   ? array_it->second.dims[0].first + j
+                                   : array_it->second.dims[0].first - j)
+                            : hi - j;
+                    std::string name = member.name + "[" + std::to_string(element) + "]" + "[" +
                                        std::to_string(base_lbit) + ":" + std::to_string(base_rbit) +
                                        "]";
                     Variable var;
@@ -397,9 +404,84 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
                     var.type = 4;
                     var.lbit = base_lbit;
                     var.rbit = base_rbit;
-                    var.dir = 0;
+                    var.dir = member.dir;
                     var.flags = 0;
-                    var.extra = 0;
+                    var.extra = member.dir << 4;
+                    doc.variables.push_back(std::move(var));
+                    ++doc.raw_variable_count;
+                }
+                ri += static_cast<size_t>(count) - 1;
+                local += static_cast<int64_t>(count) - 1;
+                continue;
+            }
+            auto struct_base = doc.field_types.structs.find(array_it->second.base);
+            if (struct_base != doc.field_types.structs.end()) {
+                // An array whose element type is a struct flattens to
+                // repeated struct-member variables (oracle names them after
+                // the member only, without an array index).  Verified on
+                // riscv.fsdb's csr_pmp_cfg arrays.
+                const StructType &stype = struct_base->second;
+                uint64_t hi = array_it->second.dims[0].first;
+                uint64_t lo = array_it->second.dims[0].second;
+                if (hi < lo)
+                    std::swap(hi, lo);
+                uint64_t count = hi - lo + 1;
+                size_t members = stype.names.size();
+                if (members && count > (records.size() - ri) / members)
+                    break;
+                for (uint64_t e = 0; e < count; ++e) {
+                    for (size_t j = 0; j < members; ++j) {
+                        int child_lbit = 0, child_rbit = 0;
+                        (void)type_lbit(stype.types[j], child_lbit, child_rbit);
+                        std::string name = stype.names[j];
+                        if (child_lbit || child_rbit)
+                            name += "[" + std::to_string(child_lbit) + ":" +
+                                    std::to_string(child_rbit) + "]";
+                        Variable var;
+                        var.idcode = ids[records[ri + e * members + j]];
+                        var.name = name;
+                        var.path = scope.path + "." + name;
+                        var.type = 4;
+                        var.lbit = child_lbit;
+                        var.rbit = child_rbit;
+                        var.dir = member.dir;
+                        var.flags = 0;
+                        var.extra = member.dir << 4;
+                        doc.variables.push_back(std::move(var));
+                        ++doc.raw_variable_count;
+                    }
+                }
+                ri += static_cast<size_t>(count * members) - 1;
+                local += static_cast<int64_t>(count * members) - 1;
+                continue;
+            }
+            if (array_it->second.kind == 0x10) {
+                // Unpacked array of a primitive/base type: expand one
+                // variable per element.  Verified on riscv pmp_req_err[0:1].
+                uint64_t first = array_it->second.dims[0].first;
+                uint64_t second = array_it->second.dims[0].second;
+                uint64_t count = (first >= second ? first - second : second - first) + 1;
+                int base_lbit = 0, base_rbit = 0;
+                if (!type_lbit(array_it->second.base, base_lbit, base_rbit))
+                    continue;
+                if (count > records.size() - ri)
+                    break;
+                for (uint64_t j = 0; j < count; ++j) {
+                    uint64_t element = first <= second ? first + j : first - j;
+                    std::string name = member.name + "[" + std::to_string(element) + "]";
+                    if (base_lbit || base_rbit)
+                        name +=
+                            "[" + std::to_string(base_lbit) + ":" + std::to_string(base_rbit) + "]";
+                    Variable var;
+                    var.idcode = ids[records[ri + j]];
+                    var.name = name;
+                    var.path = scope.path + "." + name;
+                    var.type = 4;
+                    var.lbit = base_lbit;
+                    var.rbit = base_rbit;
+                    var.dir = member.dir;
+                    var.flags = 0;
+                    var.extra = member.dir << 4;
                     doc.variables.push_back(std::move(var));
                     ++doc.raw_variable_count;
                 }
@@ -441,6 +523,10 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
         var.dir = member.dir;
         var.flags = 0;
         var.extra = member.dir << 4;
+        if (member.value == 19) { // riscv string data type: Verdi reports type 63 / bpb 2
+            var.type = 63;
+            var.extra |= 2;
+        }
         doc.variables.push_back(std::move(var));
         ++doc.raw_variable_count;
     }
@@ -516,6 +602,8 @@ void decode_mdf56_blockwise(Document &doc) {
         assign_scope_records56(doc, vb, starts, ids, offsets);
     }
 }
+
+void decode_mdf60_assertion_variables(Document &doc);
 
 void decode_mdf60_global(Document &doc) {
     const size_t block_count = doc.var_blocks.size();
@@ -611,6 +699,82 @@ void decode_mdf60_global(Document &doc) {
             var.extra = 0;
             doc.variables.push_back(std::move(var));
             ++doc.raw_variable_count;
+        }
+    }
+    decode_mdf60_assertion_variables(doc);
+}
+
+// 6.0 files can append a second var block of 0x3e (type 62) assertion
+// variables.  Each section is addressed by scope var_start in high-word block
+// index 1 and is 0xff-terminated.  Records use the classic variable header
+// (lbit/rbit/idcode/extra) followed by six reserved bytes.  Verified on
+// riscv.fsdb's 36 assertion variables.
+void decode_mdf60_assertion_variables(Document &doc) {
+    for (size_t block_index = 1; block_index < doc.var_blocks.size(); ++block_index) {
+        std::vector<std::pair<size_t, const Scope *>> targets;
+        for (const Scope &scope : doc.scopes) {
+            if ((scope.var_start >> 16) != block_index)
+                continue;
+            targets.emplace_back(static_cast<size_t>(scope.var_start & 0xffff), &scope);
+        }
+        if (targets.empty())
+            continue;
+        std::sort(targets.begin(), targets.end(),
+                  [](auto &a, auto &b) { return a.first < b.first; });
+
+        for (auto &candidate :
+             decompressor().candidates(var_block_bytes(doc, static_cast<uint32_t>(block_index)))) {
+            std::vector<Variable> decoded;
+            bool valid = true;
+            for (size_t i = 0; i < targets.size(); ++i) {
+                size_t start = targets[i].first;
+                size_t limit = i + 1 < targets.size() ? targets[i + 1].first : candidate.size();
+                if (start >= candidate.size() || limit > candidate.size() || start >= limit) {
+                    valid = false;
+                    break;
+                }
+                try {
+                    Cursor c(candidate, start);
+                    for (;;) {
+                        if (c.p >= limit) {
+                            valid = false;
+                            break;
+                        }
+                        size_t record_start = c.p;
+                        uint8_t t = c.u8();
+                        if (t == 0xff) {
+                            if (c.p != limit)
+                                valid = false;
+                            break;
+                        }
+                        if (t != 0x3e || c.p >= limit) {
+                            valid = false;
+                            break;
+                        }
+                        Variable v = read_variable_header(c, t);
+                        for (int k = 0; k < 6; ++k)
+                            (void)c.u8();
+                        if (c.p > limit) {
+                            valid = false;
+                            break;
+                        }
+                        v.path = targets[i].second->path + "." + v.name;
+                        decoded.push_back(std::move(v));
+                        (void)record_start;
+                    }
+                } catch (const Error &) {
+                    valid = false;
+                }
+                if (!valid)
+                    break;
+            }
+            if (!valid)
+                continue;
+            for (Variable &var : decoded) {
+                ++doc.raw_variable_count;
+                doc.variables.push_back(std::move(var));
+            }
+            return;
         }
     }
 }
