@@ -344,21 +344,25 @@ u32s (size8) into the uint2 output.  Our `deltas` reader currently stores
 only a 32-bit value from XList, so a size8 table's high word would also need
 to be retained.
 
-GDB logged callback codes for id1's block0 stream.  The stream is truly not
-linear: after 13 callbacks the cursor jumps from buffer offset 25 to 14658
-without any callback for the bytes in between (same base pointer
-`ffrScanBuf+0x50 = 0x...7c40`).  At the jump point the runtime buffer bytes
-have changed from the initial candidate dump: initial candidate at 14656.. is
-`03 ff ff ff ff 00 00 00` but runtime at the cursor now shows
-`07 c1 00 33 01 05 02 06 ...`.  So `ffrScanBuf::ReadOneByte` refills/decodes
-chunks in place inside the same 65536-byte buffer; the decompressed 65536
-candidate is not a flat byte stream for the ValueStreamDecoder.
+GDB logged callback codes for id1's block0 stream.  After 13 callbacks the
+cursor jumps from buffer offset 25 to 14658 without a callback for the bytes
+in between (same base pointer `ffrScanBuf+0x50 = 0x...7c40`), and buffer bytes
+changed (initial candidate at14656 was `03 ff ff ff ff`, runtime now
+`07 c1 00 33 ...`).  Round-26 correction: this is **not** ReadOneByte end
+exhaustion.  At BC1 entry `ffrScanBuf+0x48` (end) was base+65536, and it was
+still65536 at the jump; DecompressBlk was however called from
+`ReadVCOnDemand`'s `NeedDecompressBlk` at the start of the next call (GDB
+backtrace confirms ReadSignalLOD_ReadVC -> ReadVCOnDemand -> DecompressBlk).
 
-That explains why our linear parser reaches byte26 code0x60 with an
-out-of-range u32 XTag index: original code never reads that byte next; the
-scanbuf cursor resumes at another internal chunk.  Next target is reversing
-`ReadOneByte`/ffrScanBuf chunk reload (not just the delta callback).  Code
-remains fail-closed, no experimental source changes this round.
+SetBlkIdxBlkOff(a,b,c) simply stores (a->+0, b->+4, c->+0x10).  Logged calls
+for id1's scanbuf: initial **block idx0/off0/session0**, then after that
+chunk **block idx21/off14656**, then **block idx21/off15608**.  So a value
+descriptor spans several value blocks, loaded into the same ffrScanBuf buffer
+in sequence; the next block index/offset comes from the caller's per-var
+state (`LoadSignalLOD_ReadVC` reads it through virtual accessors 0xa8/0xb0).
+Our linear parser reaches byte26 code0x60 only because it never performs this
+multi-block chain transition.  Next target is the caller's next-block state
+(where block21/offset14656 comes from), and then joining all chunks.
 
 
 ## Maintainer tips

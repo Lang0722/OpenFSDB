@@ -186,12 +186,14 @@ encoding is the next reverse target.
 Round-25 update: callback is
 `ReadDeltaXTagFromSBuf_HasReduce_simplified`; its delta table entry can be
 one u32 (size4) or two u32 (size8), and our XList parser currently truncates
-to u32.  More importantly, GDB cursor for id1 BC1 callbacks jumps from block
-offset25 to14658 in the same 65536-byte buffer after 13 callbacks, and bytes
-at that location are no longer the initial candidate content.  `ffrScanBuf`
-refills/decodes internal chunks in place, so the candidate is not a linear
-stream; linear ValueStreamDecoder cannot be fixed by seq/delta tweaks alone.
-Next: reverse ffrScanBuf chunk reload behavior.
+to u32.  More importantly, after13 id1 BC1 callbacks the cursor moves from block
+offset25 to14658 while scanbuf end stays65536; DecompressBlk is called by
+the next ReadVCOnDemand via NeedDecompressBlk.  SetBlkIdxBlkOff logs show the
+chunk sequence: initial block idx0/off0, then block idx21/off14656, then
+block idx21/off15608.  So a value descriptor spans **multiple value blocks**
+loaded sequentially into the same scanbuf buffer.  Our linear ValueStreamDecoder
+never performs this block-chain transition.  Next target: reverse where
+LoadSignalLOD_ReadVC gets the next block idx/offset state.
 
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
