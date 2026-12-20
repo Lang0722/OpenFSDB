@@ -148,7 +148,10 @@ counts are 468, 543, 764, 768, 880, 1,813, 33,510) but none is the true
 stream.  `decode_value_changes` now explicitly throws
 `6.0 type7 MDF value streams are not verified; refusing to decode`
 instead of returning the wrong rc=0 result.  The 6.0 value-stream
-start/descriptor semantics are still unsolved.
+start/descriptor semantics are still unsolved.  A GDB trace of `ReadNavDBWithVC`/`ReadNavDB` shows the original library
+makes 13 WithVC + 22 VC calls with flag multisets different from every one
+of our eight scands, confirming the accepted split was a false positive.
+
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates

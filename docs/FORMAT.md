@@ -205,6 +205,25 @@ with 468 events.  A fail-closed guard now throws
 `6.0 type7 MDF value streams are not verified; refusing to decode` for
 major=6/file_type=7 until the descriptor start/count semantics are resolved.
 
+### Runtime trace of 6.0 value descriptors (GDB, soc_ip_boundary)
+
+Breakpoints on `ffrRealObject::ReadNavDBWithVC` and
+`ffrRealObject::ReadNavDB` while `fsdb_oracle --events --limit 1` loads the
+36 selected ids show 13 WithVC calls and 22 VC calls (35 descriptor-ish
+calls; the call chain is `LoadNavDB2_ReadVCChainMaxHeap<unsigned long long>`
+-> `LoadNavDB2_ReadNavDBWithSbuf` -> `ReadNavDBWithVC`).
+
+Raw first-byte flags seen:
+
+* WithVC (13): 0xc8 x8, 0xc0 x4, 0xd8 x1
+* VC (22): 0x28 x16, 0x88 x2, 0x80 x1, 0xa0 x1, 0x58 x1, 0x20 x1
+
+None of the eight syntactically valid scands found by the current scanner
+has this flag multiset (they all have 36 descriptors and flags like
+0xc8,0xc8,0x08,0x08,...).  This is direct evidence that the scanner accepts
+false-positive descriptor splits rather than the real chain, and gives a
+runtime signature to match when the parser is corrected.
+
 ## Maintainer tips
 
 * The oracle is a test-time tool only and lives outside this repository.
