@@ -347,3 +347,20 @@ corrupt input: the FsdbReader oracle returns file_info for all of them.
 
 No legacy layout parser is implemented; supporting these would require
 separate header/block-table discovery and possibly big-endian readers.
+
+Round-13 probes (all rejected, recorded so the next attempt does not repeat
+them):
+
+* The word order of 4.2 files is not solved by globally reversing every
+  4-byte word: magic/endianness then pass, but file_type/version become
+  `1026`/`0.0` (strings and header fields are not uniformly swapped).
+* Setting the 4.3 header byte 0x3c to 1 (H=256) gets past the header-size
+  check but `c0/c1` at H are invalid; the 16-bit counts at H=256 are text
+  fragments, and at H=512 the counts are zero.  Thus H is not simply a
+  different byte in the legacy header.
+* After word-swapping a 4.2 file and trying header units 1,2,4,8,16, only
+  H=4 parses as an empty file with version 0.0/file_type 1026; all others
+  fail `bad layout region`.  This is not a valid decoding.
+* FsdbReader still confirms all seven files are valid, so the path forward
+  is to reverse the 2.3/4.2/4.3 header struct and block tables, not to
+  treat them as corrupt input.
