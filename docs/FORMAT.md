@@ -736,3 +736,10 @@ that hypothesis is rejected.
 times; ids89/93/115 (maxStart=0) were never called.  Thus missing alias ids
 are served above ReadVCOnDemand, not by re-reading a hidden descriptor.
 
+### Round-41 caveat
+
+449 was a raw count of missing ids whose oracle event sequence equalled some
+decoded id, not proven aliases: id123 instr_err_i (1 event) matched id5
+rvfi_if_pc_wdata (1 event) by coincidence. Treat449 as an upper bound only;
+structural name/type evidence is required. "Exact aliases" wording is withdrawn.
+

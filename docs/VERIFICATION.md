@@ -452,3 +452,15 @@ layer above it.  Next target is tracing the high-level iterator return for
 one missing id (ffrTimeBasedVCIterOne::ffrGetVarIdcodeXTagVCSeqNum) to find
 which cached/aliased object it reads.  Default gating keeps riscv fail-closed.
 
+## Round-41 caveat: 449 sequence matches are not proof of aliases
+
+Re-examining the earlier "449 exact alias" claim shows sequence-equality is
+ambiguous for trivial/constant signals: e.g. id123 instr_err_i (1 event)
+matched id5 rvfi_if_pc_wdata (1 event) although their names/hierarchy are
+unrelated. This is a coincidental equality, not evidence of an alias.
+Therefore449 must be treated only as an upper bound on possible copies; some
+matches are surely coincidences (many one-event/constant signals). Any alias
+claim needs structural evidence (name/type/hierarchy metadata), not value
+sequence equality alone. The195 non-copy count remains measured, but the
+semantic labels "449 aliases" are withdrawn pending better evidence.
+
