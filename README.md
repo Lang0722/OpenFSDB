@@ -130,7 +130,7 @@ full record.
 | 5.8 digital | `multiProtocol/novas.fsdb` | 250 scopes, 1,094 event vars exact vs `fsdbdebug -tree` | not validated |
 | 5.8, type0 | `VIA/demo/waveform/modport.fsdb` | 12 scopes, 24 vars exact vs FsdbReader oracle | not validated |
 | 6.0 | `waveform_extract/riscv.fsdb` | 155 scopes, 1,410 vars match oracle except 97 enum `dtid`s | not validated |
-| 6.0 type7 | `IDX/IP_Debug/minsoc/sim/soc.fsdb` | 165 scopes, 4,322/4,349 vars (partial; field table now parses) | not validated |
+| 6.0 type7 | `IDX/IP_Debug/minsoc/sim/soc.fsdb` | 165 scopes, all 4,349 oracle vars; 56 enum dtid + 1 aliased idcode differ | not validated |
 | 5.8 digital | `multiDb` 5.8 samples (`directed_test`, `random_wr_rd`, `random_fulline`, `reorder_wr_rd`) | 4/4 exact vs `fsdbdebug -tree` (scopes 32/33/300/33; vars 625/625/1109/625) | not validated |
 | 5.0 type 1 | XA `xa.fsdb` | 495 vars exact | not validated |
 | 5.4 | `ace_latency_throughput.fsdb` | 19,253 vars exact | not validated |

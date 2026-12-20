@@ -333,9 +333,22 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
             continue;
 
         auto it = std::lower_bound(prefix.begin(), prefix.end(), static_cast<uint64_t>(local));
-        if (it == prefix.end() || *it != static_cast<uint64_t>(local))
-            continue;
-        size_t member_index = static_cast<size_t>(it - prefix.begin());
+        size_t member_index = 0;
+        if (it != prefix.end() && *it == static_cast<uint64_t>(local)) {
+            member_index = static_cast<size_t>(it - prefix.begin());
+        } else {
+            // A few 6.0 scopes encode local indexes with a jump to a suffix
+            // range that is not present in the member prefix list.  The
+            // remaining records still correspond one-to-one, in order, to
+            // the suffix of remaining members (observed on soc.fsdb scopes
+            // uvm_custom_install_recording and minsoc_top_0).
+            if (records.size() > field.members.size())
+                continue;
+            size_t suffix_offset = records.size() - ri;
+            if (suffix_offset > field.members.size())
+                continue;
+            member_index = field.members.size() - suffix_offset;
+        }
         if (member_index >= field.members.size())
             continue;
         const FieldMember &member = field.members[member_index];
@@ -492,6 +505,7 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
         }
 
         int lb = 0, rb = 0;
+        bool is_array_range = false;
         if (member.value < 0x4f) {
             if (member.value == 8) {
                 lb = 31;
@@ -508,6 +522,7 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
             if (ait != doc.field_types.arrays.end() && !ait->second.dims.empty()) {
                 lb = static_cast<int>(ait->second.dims[0].first);
                 rb = static_cast<int>(ait->second.dims[0].second);
+                is_array_range = true;
             } else {
                 auto size_it = doc.field_types.type_sizes.find(member.value);
                 if (size_it == doc.field_types.type_sizes.end())
@@ -517,7 +532,7 @@ void expand_scope_records56(Document &doc, const Scope &scope, const std::vector
             }
         }
         std::string name = member.name;
-        if (lb || rb)
+        if (lb || rb || is_array_range)
             name += "[" + std::to_string(lb) + ":" + std::to_string(rb) + "]";
         Variable var;
         var.idcode = ids[r];

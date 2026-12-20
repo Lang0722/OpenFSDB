@@ -286,13 +286,24 @@ path `$trans_root.stream1` and total 5 exact variables against
 
 This is a packed vector type and contributes one flattened variable slot
 (not `abs(hi-lo)+1` slots).  Adding it clears the previous field-type parse
-failure in `soc.fsdb`; the file now parses 165 scopes and 4,322 of the
-oracle's 4,349 variables.  Primitive field mappings observed in the oracle
-are: value 18 → type7/lbit63 (setting_offset), value 10 → type1/lbit31
-(uvmHandle/xi/yi), and member tag 3 → type32.  Those match the oracle's
-special type counts; the remaining 22 type15 + 5 type4 variables are absent
-because some d5 local indexes do not match the field member prefix (e.g.
-scope `uvm_custom_install_recording` has local indexes 15/16 for a 5-member
-field).  The file remains a partial decode.  Both structural types and
-vector records are preserved in `FieldTypeTable::arrays` with their original
-kind.
+failure in `soc.fsdb`; after primitive mappings (value 18 → type7/lbit63,
+value 10 → type1/lbit31, tag 3 → type32) and the local-index fixes below,
+the file emits all 4,349 oracle variables.
+
+Two d5 local-index rules were validated on this file:
+
+* A record local index that is not in the member prefix list is resolved by
+  suffix alignment: the k-th such record maps to
+  `field.members.size() - (records.size() - ri)`.  Examples:
+  `uvm_custom_install_recording` records local15/16 -> members 3/4;
+  `minsoc_top_0` after locals 0..115 jumps to 213..236, matching the last
+  24 members (the file's flattened allocation has holes not represented by
+  `flatten_count`).
+* Array fields always append `[lbit:rbit]` to the name, even if both are 0
+  (e.g. `internal_register_select[0:0]`).
+
+Remaining `soc.fsdb` gaps: 56 enum-like variables have oracle dtid values
+(33,35,512..515) but this decoder stores 0; one variable `wb_es_ack_o` gets
+id 213 where oracle exposes aliased id 214.  All other compared fields match.
+Structural types and vector records are preserved in
+`FieldTypeTable::arrays` with their original kind.

@@ -158,12 +158,16 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
   declared records, so `--stats` prints its partial-coverage note.
 * `IDX/IP_Debug/minsoc/sim/soc.fsdb` (6.0 type7): adding the field-type
   vector record (0x0e, `FieldTypeBlk_ReadVector`) allows parsing to proceed.
-  165 scopes match oracle; the decoder emits 4,322 vars versus oracle 4,349
-  and is still partial.  Primitive field mappings now match the oracle's
-  special views (`member.value 18` → type7/lbit63, `10` → type1/lbit31,
-  `member.tag 3` → type32), producing the oracle's 52 type32, 3 type1 and
-  1 type7 variables.  The remaining count gap is 22 type15 + 5 type4 vars
-  from scopes whose d5 local indices do not match the field member prefix
-  (e.g. `uvm_custom_install_recording` local15/16, `minsoc_top_0` 116/140).
+  With primitive mappings (`member.value 18` → type7/lbit63, `10` →
+  type1/lbit31, `member.tag 3` → type32), a suffix-aligned fallback for
+  non-prefix d5 local indexes, and zero-width array-name suffixes like
+  `internal_register_select[0:0]`, the decoder now emits all 4,349 oracle
+  variables in oracle order and matches `name`, `path`, `lbit`, `rbit`,
+  `type`, `dir`, `bpb` for all of them.  Two field classes remain:
+  56 enum-like vars have `dtid=0` instead of oracle values (33,35,512..515),
+  and one var `wb_es_ack_o` gets record id 213 where oracle exposes the
+  aliased id 214.  Both are recorded, so this file is not a full-exact
+  manifest entry.  The file header reports 4,644 declared records, so the
+  CLI still prints its partial-coverage note for 4,349.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.
