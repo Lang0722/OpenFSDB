@@ -17,11 +17,12 @@ inline void require(bool condition, const char *message) {
 // Bounds-checked little-endian reader over one in-memory FSDB block.
 class Cursor {
   public:
-    explicit Cursor(const std::vector<uint8_t> &bytes, size_t offset = 0)
-        : bytes_(bytes), p(offset) {}
+    explicit Cursor(const std::vector<uint8_t> &bytes, size_t offset = 0, bool big_endian = false)
+        : bytes_(bytes), p(offset), big_endian_(big_endian) {}
 
     const std::vector<uint8_t> &bytes_;
     size_t p;
+    bool big_endian_ = false;
 
     uint8_t u8() {
         require(p < bytes_.size(), "truncated byte");
@@ -29,21 +30,32 @@ class Cursor {
     }
     uint16_t u16() {
         require(p + 2 <= bytes_.size(), "truncated u16");
-        uint16_t v = static_cast<uint16_t>(bytes_[p] | (bytes_[p + 1] << 8));
+        uint16_t v = big_endian_ ? static_cast<uint16_t>((bytes_[p] << 8) | bytes_[p + 1])
+                                 : static_cast<uint16_t>(bytes_[p] | (bytes_[p + 1] << 8));
         p += 2;
         return v;
     }
     uint32_t u32() {
         require(p + 4 <= bytes_.size(), "truncated u32");
-        uint32_t v;
-        std::memcpy(&v, &bytes_[p], 4);
+        uint32_t v = 0;
+        if (big_endian_) {
+            for (int i = 0; i < 4; ++i)
+                v = (v << 8) | bytes_[p + i];
+        } else {
+            std::memcpy(&v, &bytes_[p], 4);
+        }
         p += 4;
         return v;
     }
     uint64_t u64() {
         require(p + 8 <= bytes_.size(), "truncated u64");
-        uint64_t v;
-        std::memcpy(&v, &bytes_[p], 8);
+        uint64_t v = 0;
+        if (big_endian_) {
+            for (int i = 0; i < 8; ++i)
+                v = (v << 8) | bytes_[p + i];
+        } else {
+            std::memcpy(&v, &bytes_[p], 8);
+        }
         p += 8;
         return v;
     }

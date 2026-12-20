@@ -39,8 +39,9 @@ void skip_upscope_prev_link(Cursor &c) {
 } // namespace
 
 TreeBlock parse_tree_block(const std::vector<uint8_t> &bytes, const FieldTypeTable *field_types,
-                           const std::string &path_separator, bool fsdb58_dialect) {
-    Cursor c(bytes);
+                           const std::string &path_separator, bool fsdb58_dialect,
+                           bool big_endian) {
+    Cursor c(bytes, 0, big_endian);
     std::vector<Scope> out;
     uint64_t begin_var_start = 0;
     std::vector<std::string> stack;

@@ -28,4 +28,8 @@ socip_meta	--meta	${VERDI_HOME}/demo/IDX/EIP_Debug/minsoc/sim/soc_ip_boundary.fs
 test3_meta	--meta	${VERDI_HOME}/demo/FaultAnalysis/AES_Core/fcm_tsim_fsdb/fc1/test3.fsdb	9c33459212a3560e27e90f57b9d9be7811f0b32a314f9e23fb070a2e3e63ba05
 legacy43_sample_meta	--meta	${VERDI_HOME}/demo/dumper/modelsim_link_third_party/sample.fsdb	3d68e0edbb02d0198335e056a983d44e916fd6c2362d9906a85a49ffa4e5de17
 legacy43_fulldump_meta	--meta	${VERDI_HOME}/share/NPI/example/via_examples/NPI_Libraries/Miscellaneous/Communicate_Novas/Design/fulldump.fsdb	65cea76e400bf0a1b2f514d70e190b0cb6c7123d0224838894afdcb581352208
+legacy42_pat101rtl_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/RTL/pat101.fsdb	a97e21471acb00be396882a635d5ccb3c4caf802e2751e224a8aea3c4e6011c8
+legacy42_pat101gate_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/Gate/pat101.fsdb	25fa422521fb72eafddb45eb4f0ba7ff9a7c9fbc01cabc16f8ed1f7c3d6b0dbd
+legacy42_ori_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/Gate/ori.fsdb	b459e3539a463c40a69c2d352395ac26139ed112361e62582364dc47c0772bf2
+legacy42_verilog_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/RTL/verilog.fsdb	def744006e60dec5880ff23c86bc993595aac03beeed1b32d50cea8c6aa99620
 xa_meta	--meta	${VCS_HOME}/doc/examples/testbench/sv/uvm/uvm_ams/examples/adc_example_uvm/out/xa.fsdb	269f62c02677a080214da4ce219644db814054f6b1e99504ad08ce8726997167

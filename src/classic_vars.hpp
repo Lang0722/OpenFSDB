@@ -23,6 +23,7 @@ struct VariableSection {
 Variable read_variable_header(Cursor &c, unsigned char type, uint8_t *extended_flags = nullptr,
                               bool *has_extended_flags = nullptr);
 
-VariableSection parse_classic_section(const std::vector<uint8_t> &bytes, size_t start);
+VariableSection parse_classic_section(const std::vector<uint8_t> &bytes, size_t start,
+                                      bool big_endian = false);
 
 } // namespace openfsdb::detail

@@ -71,7 +71,8 @@ std::optional<std::vector<uint8_t>> first_valid_tree(Document &doc, const Block 
     for (auto &candidate : decompressor().candidates(compressed)) {
         try {
             TreeBlock tree = parse_tree_block(
-                candidate, doc.field_types.fields.empty() ? nullptr : &doc.field_types);
+                candidate, doc.field_types.fields.empty() ? nullptr : &doc.field_types, ".", false,
+                doc.big_endian_data);
             if (require_nonempty && tree.scopes.empty())
                 continue;
             if (scopes_out)
@@ -95,14 +96,30 @@ bool decompresses_at(const std::vector<uint8_t> &data, uint64_t offset, uint32_t
 // shape that newer files store in a header array.  Verified on the two
 // bundled 4.3 samples (sample.fsdb and fulldump.fsdb).
 void load_layout_legacy43(Document &doc) {
+    auto rd32 = [&](size_t p) -> uint32_t {
+        if (!doc.big_endian_data)
+            return load_u32(doc.data, p);
+        uint32_t v = 0;
+        for (int i = 0; i < 4; ++i)
+            v = (v << 8) | doc.data[p + i];
+        return v;
+    };
+    auto rd64 = [&](size_t p) -> uint64_t {
+        if (!doc.big_endian_data)
+            return load_u64(doc.data, p);
+        uint64_t v = 0;
+        for (int i = 0; i < 8; ++i)
+            v = (v << 8) | doc.data[p + i];
+        return v;
+    };
     std::set<std::pair<uint64_t, uint32_t>> seen_trees;
     for (size_t st = 0; st + 41 <= doc.data.size(); ++st) {
         Block tree;
-        tree.offset = load_u64(doc.data, st + 9);
-        tree.length = load_u32(doc.data, st + 17);
+        tree.offset = rd64(st + 9);
+        tree.length = rd32(st + 17);
         Block var;
-        var.offset = load_u64(doc.data, st + 25);
-        var.length = load_u32(doc.data, st + 33);
+        var.offset = rd64(st + 25);
+        var.length = rd32(st + 33);
         if (!(tree.offset < doc.data.size() && var.offset < doc.data.size() && tree.length &&
               var.length && tree.length <= doc.data.size() - tree.offset &&
               var.length <= doc.data.size() - var.offset))
@@ -121,7 +138,7 @@ void load_layout_legacy43(Document &doc) {
     doc.info.declared_tree_blocks = static_cast<uint32_t>(doc.tree_blocks.size());
     doc.info.declared_var_blocks = static_cast<uint32_t>(doc.var_blocks.size());
     if (doc.tree_blocks.empty())
-        throw Error("could not locate legacy FSDB 4.3 block layout");
+        throw Error("could not locate legacy FSDB 4.x block layout");
 }
 
 void load_layout_standard(Document &doc, size_t c0, size_t prefix) {
@@ -256,6 +273,22 @@ void load_layout_mdf(Document &doc, size_t c0, size_t c1) {
 
 void parse_header(Document &doc) {
     require(doc.data.size() > 0x100, "file too small");
+    if (load_u32(doc.data, 4) == 0x1c3ed948 && load_u32(doc.data, 8) == 0x04030201 &&
+        doc.data[0x42] == 4 && doc.data[0x43] == 2) {
+        doc.info.file_type = static_cast<uint16_t>(load_u32(doc.data, 0x40));
+        doc.info.major = doc.data[0x42];
+        doc.info.minor = doc.data[0x43];
+        doc.info.version = "4.2";
+        doc.info.scope_separator = cstr_at(doc.data, 0x48, 4);
+        doc.info.scale = cstr_at(doc.data, 0x4c, 20);
+        doc.info.simulation_date = cstr_at(doc.data, 0x60, 32);
+        doc.info.simulator_version = cstr_at(doc.data, 0x80, 64);
+        doc.info.max_idcode = 0xffffffffu;
+        doc.big_endian_data = true;
+        doc.legacy_42_layout = true;
+        load_layout_legacy43(doc);
+        return;
+    }
     require(load_u32(doc.data, 4) == 0x48d93e1c, "bad FSDB magic");
     require(load_u32(doc.data, 8) == 0x01020304, "unsupported endianness");
 
@@ -323,7 +356,7 @@ void parse_metadata_impl(Document &doc) {
         if (doc.fsdb58_event_tree)
             return parse_event_variable_section(bytes, offset);
         try {
-            return parse_classic_section(bytes, offset);
+            return parse_classic_section(bytes, offset, doc.big_endian_data);
         } catch (const Error &) {
             // Some otherwise classic blocks end in a 0xbf event-variable
             // group (seen in the 5.4 fsdbwriter sample).  Only try the event
@@ -388,7 +421,7 @@ void parse_metadata_impl(Document &doc) {
                 try {
                     TreeBlock tree = parse_tree_block(
                         candidate, doc.field_types.fields.empty() ? nullptr : &doc.field_types, ".",
-                        dialect == 1);
+                        dialect == 1, doc.big_endian_data);
                     // A shorter candidate can occasionally leave a valid-looking
                     // trailer ahead of the token stream (e.g. a leading 0x2a
                     // byte that is parsed as a scope with binary-garbage name).
@@ -484,7 +517,7 @@ void parse_metadata_impl(Document &doc) {
     decode_mdf_variables(doc);
     if (doc.info.major == 5 && doc.info.minor == 0 && doc.info.file_type == 1)
         decode_xa5_variables(doc);
-    if (doc.legacy_43_layout) {
+    if (doc.legacy_43_layout || doc.legacy_42_layout) {
         uint32_t max_id = 0;
         for (const Variable &var : doc.variables)
             max_id = std::max<uint32_t>(max_id, static_cast<uint32_t>(var.idcode));

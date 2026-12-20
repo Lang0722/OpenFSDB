@@ -18,5 +18,6 @@ struct TreeBlock {
 // (0xfb) need the field-descriptor table; pass nullptr for classic blocks.
 TreeBlock parse_tree_block(const std::vector<uint8_t> &bytes,
                            const FieldTypeTable *field_types = nullptr,
-                           const std::string &path_separator = ".", bool fsdb58_dialect = false);
+                           const std::string &path_separator = ".", bool fsdb58_dialect = false,
+                           bool big_endian = false);
 } // namespace openfsdb::detail

@@ -327,16 +327,20 @@ Structural types and vector records are preserved in
 `FieldTypeTable::arrays` with their original kind.
 
 
-## Legacy FSDB 2.3/4.2/4.3 files (4.3 implemented, 4.2/2.3 not)
+## Legacy FSDB 2.3/4.2/4.3 files (4.2/4.3 implemented, 2.3 not)
 
 Seven bundled files that still fail are valid older FSDB generations, not
 corrupt input: the FsdbReader oracle returns file_info for all of them.
 
 * Version 4.2 nCompare files (`RTL/pat101.fsdb`, `Gate/pat101.fsdb`,
-  `Gate/ori.fsdb`, `RTL/verilog.fsdb`): bytes at offset 4 are
-  `48 d9 3e 1c` (the standard magic in reversed order) and offset 8 is
-  `01 02 03 04`; integer fields look big-endian.  Oracle reports version
-  "4.2", file_type=0.
+  `Gate/ori.fsdb`, `RTL/verilog.fsdb`): implemented as big-endian FSDB.
+  Bytes at offset 4 are `48 d9 3e 1c` and offset 8 is `01 02 03 04`
+  (both read big-endian as the standard magic/endianness values).  Header
+  version bytes at 0x42/0x43 are still ASCII-style 04/02.  `Cursor` has an
+  optional big-endian flag, propagated to tree and classic-var reads; the
+  legacy layout-pair scan reads its u64/u32 fields big-endian too.  All
+  four samples match oracle exactly: 11/497/497/23 scopes and
+  127/3619/3619/189 vars.
 * Version 4.3 little-endian files (`sample.fsdb` 3,957 bytes, `fulldump.fsdb`
   23,300 bytes): magic/endianness pass, but `data[0x3c] == 0` means there is
   no 5.x header-size/layout table.  Implemented: after reading the same
@@ -353,8 +357,10 @@ corrupt input: the FsdbReader oracle returns file_info for all of them.
 * Version 2.3 `ahb32.bus.fsdb`: oracle reports version "2.3",
   file_type=0; header magic differs (`fc 3d d9 48` bytes at offset 4).
 
-4.3 block-layout discovery is implemented (see above).  4.2 and 2.3 still
-need their own header/byte-order reversal; they are not treated as corrupt.
+4.3 block-layout discovery and 4.2 big-endian parsing are implemented (see
+above).  Only 2.3 still needs its header/byte-order reversal; it is not
+treated as corrupt.  The round-13 word-swap probe below remains invalid as
+a wholesale fix (only the dedicated big-endian reader works).
 
 Round-13 probes (all rejected, recorded so the next attempt does not repeat
 them):

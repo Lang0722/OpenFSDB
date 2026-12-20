@@ -59,8 +59,9 @@ Variable read_variable_header(Cursor &c, unsigned char type, uint8_t *extended_f
     return v;
 }
 
-VariableSection parse_classic_section(const std::vector<uint8_t> &bytes, size_t start) {
-    Cursor c(bytes, start);
+VariableSection parse_classic_section(const std::vector<uint8_t> &bytes, size_t start,
+                                      bool big_endian) {
+    Cursor c(bytes, start, big_endian);
     std::vector<Variable> out;
     for (;;) {
         require(c.p < bytes.size(), "var section has no 0xff terminator");

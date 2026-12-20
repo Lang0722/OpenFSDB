@@ -45,6 +45,10 @@ JSONL for every variable unless noted otherwise.
 | `PLI_memory/eg.fsdb` | 5.1, type 7 | 1 | 2 | 24 | 24 | idcode,name,path,lbit,rbit,dtid,type,scope names,var_start exact (candidate-scoring fix; was 13/24) |
 | ModelSim `sample.fsdb` | 4.3, type 7 | 1 | 1 | 1 | 1 | idcode,name,path,lbit,rbit,dtid,type,dir,bpb exact vs oracle |
 | `Communicate_Novas/fulldump.fsdb` | 4.3 | 1 | 13 | 577 | 503 | idcode,name,path,lbit,rbit,dtid,type,dir,bpb exact vs oracle |
+| nCompare `RTL/pat101.fsdb` | 4.2, BE | 1 | 11 | 127 | 83 | idcode,name,path,lbit,rbit,dtid,type,dir,bpb exact vs oracle |
+| nCompare `Gate/pat101.fsdb` | 4.2, BE | 1 | 497 | 3,619 | 1,470 | same exact |
+| nCompare `Gate/ori.fsdb` | 4.2, BE | 1 | 497 | 3,619 | 1,470 | same exact |
+| nCompare `RTL/verilog.fsdb` | 4.2, BE | 1 | 23 | 189 | 142 | same exact |
 | `ace_latency_throughput.fsdb` | 5.4 | 1 | 726 | 19,253 | 12,801 | idcode,name,path,lbit,rbit,dtid,type exact |
 | `cpu.fsdb` | 5.6 | 2 | 89 | 1,123 | 899 | idcode,name,path,lbit,rbit,type,dir exact |
 | `soc_ip_boundary.fsdb` | 6.0, type 7 | 1 | 75 | 36 | 36 | exact |
@@ -107,7 +111,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 30 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree, 5.4 fsdbw and legacy 4.3 layout recovery.
+All 34 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree, 5.4 fsdbw and legacy 4.3/4.2 layout recovery.
 
 | sample | oracle events | result |
 |---|---:|---|
@@ -175,7 +179,13 @@ accepts only blocks whose var block also decompresses.  The found layout is
 `tree=(3716,26), var=(3742,18)` for sample and
 `tree=(3716,221), var=(3937,3302)` for fulldump.  All compared oracle
 fields (idcode,name,path,lbit,rbit,dtid,type,dir,bpb) match for both files.
-4.2 and 2.3 remain unsupported.
+4.2 is also implemented: it uses a big-endian byte order for the header
+magic/integers and for all integers inside decompressed tree/variable
+records.  `Cursor` now has a per-cursor big-endian mode which the parser
+passes through `parse_tree_block` and `parse_classic_section`; the legacy
+32-byte layout record scan uses big-endian 64/32-bit fields.  All four
+bundled 4.2 nCompare samples match oracle exactly (127/3619/3619/189 vars,
+11/497/497/23 scopes).  Only version 2.3 remains unsupported.
 
 ## Known gaps (not claimed as verified)
 
@@ -202,10 +212,8 @@ fields (idcode,name,path,lbit,rbit,dtid,type,dir,bpb) match for both files.
   aliased id 214.  Both are recorded, so this file is not a full-exact
   manifest entry.  The file header reports 4,644 declared records, so the
   CLI still prints its partial-coverage note for 4,349.
-* Five remaining failed files are not malformed: the FsdbReader oracle opens
-  all of them.  They are four version 4.2 nCompare files (`RTL/pat101`,
-  `Gate/pat101`, `Gate/ori`, `RTL/verilog`) and one version 2.3 file
-  (`ahb32.bus.fsdb`).  The 4.2 files use a byte-swapped magic/layout; 2.3
-  has a different magic.  These legacy layouts remain unsupported.
+* One remaining failed file is not malformed: the FsdbReader oracle opens
+  version 2.3 `ahb32.bus.fsdb`.  Its magic differs (`fc 3d d9 48` bytes at
+  offset 4) and its layout is still unsupported.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.
