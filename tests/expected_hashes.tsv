@@ -26,6 +26,7 @@ modport_meta	--meta	${VERDI_HOME}/share/VIA/demo/waveform/modport.fsdb	face3514c
 ace_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/batchMode/singleProtocol/ace_latency_throughput.fsdb	30183ea6403d79ba68cc9db773843e497d4936059b64036388d5e487cf893bca
 cpu_meta	--meta	${VERDI_HOME}/share/VIA/demo/waveform/cpu.fsdb	28e8290d189f702a01db16fb0cadafbb5331b661f56a375f470ea7824e0f1877
 socip_meta	--meta	${VERDI_HOME}/demo/IDX/EIP_Debug/minsoc/sim/soc_ip_boundary.fsdb	5a0870164bb67398440acd4287dab649f4bb785849e4a69e27296e886cea6264
+socip_val	--values	${VERDI_HOME}/demo/IDX/EIP_Debug/minsoc/sim/soc_ip_boundary.fsdb	fec94ae6d5d37d4a6c26bd5d05b3ea3dcea2282259b5f30cca0a53e43b5c8fea
 test3_meta	--meta	${VERDI_HOME}/demo/FaultAnalysis/AES_Core/fcm_tsim_fsdb/fc1/test3.fsdb	9c33459212a3560e27e90f57b9d9be7811f0b32a314f9e23fb070a2e3e63ba05
 legacy43_sample_meta	--meta	${VERDI_HOME}/demo/dumper/modelsim_link_third_party/sample.fsdb	3d68e0edbb02d0198335e056a983d44e916fd6c2362d9906a85a49ffa4e5de17
 legacy43_fulldump_meta	--meta	${VERDI_HOME}/share/NPI/example/via_examples/NPI_Libraries/Miscellaneous/Communicate_Novas/Design/fulldump.fsdb	65cea76e400bf0a1b2f514d70e190b0cb6c7123d0224838894afdcb581352208

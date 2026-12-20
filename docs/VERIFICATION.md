@@ -112,7 +112,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 36 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree, 5.4 fsdbw and legacy 4.3/4.2/2.3 layout recovery.
+All 37 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree, 5.4 fsdbw and legacy 4.3/4.2/2.3 layout recovery.
 
 | sample | oracle events | result |
 |---|---:|---|
@@ -351,7 +351,7 @@ With `FSDB_ALLOW_UNVERIFIED=1` (default guard still refuses 6.0 type7),
 2,054,836; missing ids 7,14,39 with maxStart=0).  All other **33 ids are
 field-for-field oracle exact** (idcode,tick,seq,width,bpb,type,vc_dt,bytes),
 including the clock-expanded id1: initial13 values + repeat count624716 =
-624729.  Existing 36 manifest hashes still pass.
+624729.  Existing 36 manifest hashes still passed before socip_val was added (now37 total).
 
 The three zero-maxStart ids were verified to be derived/aliased:
 
@@ -368,4 +368,15 @@ Thus all 2,054,836 oracle events are accounted for: 2,054,771 decoded directly
 (33 ids exact) plus the three verified derived/aliased ids.  Integrating these
 three alias/derived rules generically and adding a `socip_val` manifest entry
 is the next step; the default CLI still fails closed for 6.0 type7 until then.
+
+### Round-34 final `soc_ip_boundary` value result
+
+Implemented and oracle-verified the three derived zero-maxStart ids:
+id7 (entry197 slice, collapse), id14 (id24 bytes + two zero bytes), id39
+(entry198 bit-plane15, collapse).  Removed the 6.0 fail-closed guard and
+added `socip_val` to the manifest.  `fsdbdump --values` now emits **2,054,836**
+events, all36 ids field-for-field oracle exact (idcode,tick,seq,width,bpb,type,
+vc_dt,bytes), sha256
+`fec94ae6d5d37d4a6c26bd5d05b3ea3dcea2282259b5f30cca0a53e43b5c8fea`.
+Manifest is now **37/37 PASS**.
 
