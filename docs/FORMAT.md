@@ -327,7 +327,7 @@ Structural types and vector records are preserved in
 `FieldTypeTable::arrays` with their original kind.
 
 
-## Legacy FSDB 2.3/4.2/4.3 files (4.2/4.3 implemented, 2.3 not)
+## Legacy FSDB 2.3/4.2/4.3 files (all implemented)
 
 Seven bundled files that still fail are valid older FSDB generations, not
 corrupt input: the FsdbReader oracle returns file_info for all of them.
@@ -354,13 +354,22 @@ corrupt input: the FsdbReader oracle returns file_info for all of them.
   13 scopes/577 vars/503 ids).  After metadata, legacy 4.3 sets
   max_idcode and declared_var_records from the parsed result because the
   legacy header does not expose them at the 5.x offsets.
-* Version 2.3 `ahb32.bus.fsdb`: oracle reports version "2.3",
-  file_type=0; header magic differs (`fc 3d d9 48` bytes at offset 4).
+* Version 2.3 `ahb32.bus.fsdb`: implemented.  Magic bytes at offset 4 read
+  little-endian as `0x48d93dfc` (different from 4.2/4.3); endianness bytes
+  still pass.  Same legacy 32-byte pair scan finds
+  st=31617 tree=(2816,29) var=(2845,21) and st=31670 tree=(2915,41)
+  var=(2956,234).  Legacy 2.3 var_start uses 20-bit block index:
+  `block_index=var_start>>20`, `offset=var_start&0xfffff` (the scope
+  MyAHB_1 has 1<<20 -> block1 offset0).  Type-49 token0x31 variables carry
+  a byte + u16 path count + path strings after the common header
+  (22/1/0 paths here).  Header 0x1bc declares 5 trees although only two
+  block pairs exist; three empty-tree placeholders are appended after
+  metadata parsing.  Result: 3 scopes/4 vars, all oracle fields exact.
 
-4.3 block-layout discovery and 4.2 big-endian parsing are implemented (see
-above).  Only 2.3 still needs its header/byte-order reversal; it is not
-treated as corrupt.  The round-13 word-swap probe below remains invalid as
-a wholesale fix (only the dedicated big-endian reader works).
+4.3 block-layout discovery, 4.2 big-endian parsing and 2.3 legacy support
+are all implemented now (see above).  The round-13 word-swap probe below
+remains invalid as a wholesale fix (only the dedicated big-endian reader
+works).
 
 Round-13 probes (all rejected, recorded so the next attempt does not repeat
 them):
@@ -375,6 +384,5 @@ them):
 * After word-swapping a 4.2 file and trying header units 1,2,4,8,16, only
   H=4 parses as an empty file with version 0.0/file_type 1026; all others
   fail `bad layout region`.  This is not a valid decoding.
-* FsdbReader still confirms all seven files are valid, so the path forward
-  is to reverse the 2.3/4.2/4.3 header struct and block tables, not to
-  treat them as corrupt input.
+* FsdbReader confirms all seven files are valid; these probes were later
+  superseded by the 4.2/4.3/2.3 implementations above.

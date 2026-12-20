@@ -91,6 +91,15 @@ VariableSection parse_classic_section(const std::vector<uint8_t> &bytes, size_t 
         if (t >= 0xbf)
             throw Error("unsupported var container token " + std::to_string((unsigned)t));
         Variable v = read_variable_header(c, t);
+        if (t == 0x31) {
+            // Legacy 2.3 type-49 bus/transaction variable: after the common
+            // header comes a byte, a u16 child-path count, then that many
+            // C strings.  Verified on ahb32.bus.fsdb (22/1/0 paths).
+            (void)c.u8();
+            uint16_t npaths = c.u16();
+            for (uint16_t i = 0; i < npaths; ++i)
+                (void)c.str();
+        }
         out.push_back(std::move(v));
     }
     return VariableSection{std::move(out), c.p};

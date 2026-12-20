@@ -132,6 +132,10 @@ full record.
 | 6.0 | `waveform_extract/riscv.fsdb` | 155 scopes, 1,410 vars match oracle except 97 enum `dtid`s | not validated |
 | 6.0 type7 | `IDX/IP_Debug/minsoc/sim/soc.fsdb` | 165 scopes, all 4,349 oracle vars; 56 enum dtid + 1 aliased idcode differ | not validated |
 | 5.8 digital | `multiDb` 5.8 samples (`directed_test`, `random_wr_rd`, `random_fulline`, `reorder_wr_rd`) | 4/4 exact vs `fsdbdebug -tree` (scopes 32/33/300/33; vars 625/625/1109/625) | not validated |
+
+| 4.3 | ModelSim `sample.fsdb`, `fulldump.fsdb` | exact | not validated |
+| 4.2 BE | four nCompare samples | exact | not validated |
+| 2.3 | `transaction/ahb32.bus.fsdb` | 4 vars / 3 scopes exact | not validated |
 | 5.0 type 1 | XA `xa.fsdb` | 495 vars exact | not validated |
 | 5.4 | `ace_latency_throughput.fsdb` | 19,253 vars exact | not validated |
 | 5.6 | `cpu.fsdb` | 1,123 vars exact | not validated |
@@ -152,9 +156,10 @@ it throws rather than silently returning made-up metadata.
 * **Value-change decoding for 5.4/5.6/6.0 MDF layouts** is not verified.
   The NavDB path that is implemented was validated on 5.1/5.3/5.8-type1/6.1
   digital and mixed files.
-* Legacy FSDB 4.3 and big-endian 4.2 are now supported and in the manifest
-  (ModelSim `sample.fsdb`, `fulldump.fsdb`, four nCompare 4.2 files).
-  Legacy 2.3 (`ahb32.bus.fsdb`) still uses an unsupported magic/layout.
+* Legacy FSDB 4.3, big-endian 4.2 and 2.3 are now supported and in the
+  manifest (ModelSim `sample.fsdb`, `fulldump.fsdb`, four nCompare 4.2
+  files, `ahb32.bus.fsdb`).  All 51 distinct bundled FSDB samples now parse
+  `--stats`.
 * Older/non-Verilog variable containers outside the tested matrix, and
   files produced by unknown writer versions, may stop with an unsupported
   token error.  The CLI's `note:` reports partial metadata coverage.

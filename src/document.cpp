@@ -289,9 +289,29 @@ void parse_header(Document &doc) {
         load_layout_legacy43(doc);
         return;
     }
-    require(load_u32(doc.data, 4) == 0x48d93e1c, "bad FSDB magic");
+    require(load_u32(doc.data, 4) == 0x48d93e1c || load_u32(doc.data, 4) == 0x48d93dfc,
+            "bad FSDB magic");
     require(load_u32(doc.data, 8) == 0x01020304, "unsupported endianness");
 
+    if (doc.data.size() > 0x100 && load_u32(doc.data, 4) == 0x48d93dfc && doc.data[0x42] == 2 &&
+        doc.data[0x43] == 3) {
+        doc.info.file_type = static_cast<uint16_t>(load_u32(doc.data, 0x40));
+        doc.info.major = 2;
+        doc.info.minor = 3;
+        doc.info.version = "2.3";
+        doc.info.scope_separator = cstr_at(doc.data, 0x48, 4);
+        doc.info.scale = cstr_at(doc.data, 0x4c, 20);
+        doc.info.simulation_date = cstr_at(doc.data, 0x60, 32);
+        doc.info.simulator_version = cstr_at(doc.data, 0x80, 64);
+        doc.info.max_idcode = 0xffffffffu;
+        doc.legacy_23_layout = true;
+        load_layout_legacy43(doc);
+        // The 2.3 header keeps declared block counts at these offsets; five
+        // declared trees include three empty trees that have no layout pair.
+        doc.info.declared_tree_blocks = load_u32(doc.data, 0x1bc);
+        doc.info.declared_var_blocks = load_u32(doc.data, 0x1c0);
+        return;
+    }
     if (doc.data.size() > 0x100 && doc.data[0x3c] == 0 && doc.data[0x42] == 4 &&
         doc.data[0x43] == 3) {
         doc.info.file_type = static_cast<uint16_t>(load_u32(doc.data, 0x40));
@@ -470,8 +490,10 @@ void parse_metadata_impl(Document &doc) {
                 doc.scopes.push_back(scope);
                 continue;
             }
-            uint32_t block_index = static_cast<uint32_t>(scope.var_start >> 16);
-            uint32_t offset = static_cast<uint32_t>(scope.var_start & 0xffff);
+            uint32_t block_index =
+                static_cast<uint32_t>(scope.var_start >> (doc.legacy_23_layout ? 20 : 16));
+            uint32_t offset =
+                static_cast<uint32_t>(scope.var_start & (doc.legacy_23_layout ? 0xfffff : 0xffff));
             if (block_index >= doc.var_blocks.size() || have[block_index] == 2) {
                 doc.scopes.push_back(scope);
                 continue;
@@ -497,8 +519,10 @@ void parse_metadata_impl(Document &doc) {
         // A tree block may carry a root-level variable list with no scopes
         // (e.g. HSPICE analog files begin with var_start=1).
         if (begin_var_start != 0) {
-            uint32_t block_index = static_cast<uint32_t>(begin_var_start >> 16);
-            uint32_t offset = static_cast<uint32_t>(begin_var_start & 0xffff);
+            uint32_t block_index =
+                static_cast<uint32_t>(begin_var_start >> (doc.legacy_23_layout ? 20 : 16));
+            uint32_t offset =
+                static_cast<uint32_t>(begin_var_start & (doc.legacy_23_layout ? 0xfffff : 0xffff));
             if (block_index >= doc.var_blocks.size())
                 throw Error("begin-tree var_start block index out of range");
             if (!load_var_block(block_index, offset))
@@ -517,12 +541,20 @@ void parse_metadata_impl(Document &doc) {
     decode_mdf_variables(doc);
     if (doc.info.major == 5 && doc.info.minor == 0 && doc.info.file_type == 1)
         decode_xa5_variables(doc);
-    if (doc.legacy_43_layout || doc.legacy_42_layout) {
+    if (doc.legacy_43_layout || doc.legacy_42_layout || doc.legacy_23_layout) {
         uint32_t max_id = 0;
         for (const Variable &var : doc.variables)
             max_id = std::max<uint32_t>(max_id, static_cast<uint32_t>(var.idcode));
         doc.info.max_idcode = max_id;
         doc.info.declared_var_records = static_cast<uint32_t>(doc.variables.size());
+    }
+    if (doc.legacy_23_layout) {
+        // 2.3's header declares empty trees without layout blocks (ahb32
+        // declares five but only two have block pairs).  Keep placeholders
+        // after metadata parsing so tree_block_count() reports the declared
+        // total without affecting scope/var decoding.
+        while (doc.tree_blocks.size() < doc.info.declared_tree_blocks)
+            doc.tree_blocks.push_back(Block{});
     }
 }
 

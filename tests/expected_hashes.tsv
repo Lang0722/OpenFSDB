@@ -32,4 +32,5 @@ legacy42_pat101rtl_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/RTL
 legacy42_pat101gate_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/Gate/pat101.fsdb	25fa422521fb72eafddb45eb4f0ba7ff9a7c9fbc01cabc16f8ed1f7c3d6b0dbd
 legacy42_ori_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/Gate/ori.fsdb	b459e3539a463c40a69c2d352395ac26139ed112361e62582364dc47c0772bf2
 legacy42_verilog_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/design/RTL/verilog.fsdb	def744006e60dec5880ff23c86bc993595aac03beeed1b32d50cea8c6aa99620
+legacy23_ahb32_meta	--meta	${VERDI_HOME}/demo/transaction/ahb32.bus.fsdb	85e651e8bb7f7f51f85f885e326d713f1a3e215fa9b5b4c32cbd5c5691c25093
 xa_meta	--meta	${VCS_HOME}/doc/examples/testbench/sv/uvm/uvm_ams/examples/adc_example_uvm/out/xa.fsdb	269f62c02677a080214da4ce219644db814054f6b1e99504ad08ce8726997167
