@@ -39,6 +39,7 @@ JSONL for every variable unless noted otherwise.
 | `mixed.fsdb` | 5.1, type 7 | 1 | 22 | 240 | 214 | exact |
 | `analog.fsdb` (HSPICE) | 5.8, type 1 | 1 | 0 | 6 | 6 | metadata exact |
 | `xa.fsdb` (XA) | 5.0, type 1 | 1 | 235 | 495 | 495 | idcode,name,path,lbit,rbit,type,dtid exact; extra==bpb |
+| `multi_core/design.fsdb` | 5.3 | 38 | 76 | 38 | 38 | idcode,name,path,lbit,rbit,dtid,type exact (candidate-scoring fix) |
 | `ace_latency_throughput.fsdb` | 5.4 | 1 | 726 | 19,253 | 12,801 | idcode,name,path,lbit,rbit,dtid,type exact |
 | `cpu.fsdb` | 5.6 | 2 | 89 | 1,123 | 899 | idcode,name,path,lbit,rbit,type,dir exact |
 | `soc_ip_boundary.fsdb` | 6.0, type 7 | 1 | 75 | 36 | 36 | exact |
@@ -86,6 +87,13 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
 
 ## Other checks
 
+* A tree decompression candidate can be syntactically valid but start with a
+  wrong byte (e.g. `0x2a` before the real `0xfe` token) and produce made-up
+  binary scope names.  The tree-candidate scorer now prefers candidates whose
+  scope names are printable.  This recovered the previously failing
+  `demo/hwsw_debug/multi_core/design.fsdb` (5.3, 38 trees, 76 scopes, 38 vars
+  exact against oracle) and makes the malformed 5.4 `fsdbw.fsdb` fail loudly
+  instead of printing garbage partial metadata.
 * After the main refactor, the old vs new CLI outputs had identical SHA-256
   for the 16 pre-refactor baseline invocations.  The refactored binary and
   source were built from the clean checkout with CMake and `-Wall -Wextra

@@ -25,11 +25,18 @@ struct DescRec {
 
 static uint64_t read_w(const std::vector<uint8_t> &b, size_t &p, int w) {
     uint64_t v = 0;
-    if (w == 1) { require(p < b.size(), "field eof"); v = b[p]; }
-    else if (w == 2) { require(p + 2 <= b.size(), "short field"); v = (uint16_t)(b[p] | (b[p+1] << 8)); }
-    else if (w == 4) v = load_u32(b, p);
-    else if (w == 8) v = load_u64(b, p);
-    else throw Error("bad field width");
+    if (w == 1) {
+        require(p < b.size(), "field eof");
+        v = b[p];
+    } else if (w == 2) {
+        require(p + 2 <= b.size(), "short field");
+        v = (uint16_t)(b[p] | (b[p + 1] << 8));
+    } else if (w == 4)
+        v = load_u32(b, p);
+    else if (w == 8)
+        v = load_u64(b, p);
+    else
+        throw Error("bad field width");
     p += (size_t)w;
     return v;
 }
@@ -63,7 +70,8 @@ static DescRec parse_value_descriptor(const std::vector<uint8_t> &chain, size_t 
     (void)delta;
     uint64_t vclog = read_w(chain, p, wv);
     d.max_delta = read_w(chain, p, wm);
-    if (wc) d.count = read_w(chain, p, wc);
+    if (wc)
+        d.count = read_w(chain, p, wc);
     d.start = read_w(chain, p, ws);
     d.close = read_w(chain, p, wl);
     if (wv <= 4) {
@@ -91,7 +99,8 @@ static std::vector<uint8_t> cd_plane_bytes(const std::vector<uint32_t> &words, i
     return out;
 }
 
-static std::vector<uint8_t> ab_plane_bytes(const std::vector<uint8_t> &raw, int width, bool one_plane) {
+static std::vector<uint8_t> ab_plane_bytes(const std::vector<uint8_t> &raw, int width,
+                                           bool one_plane) {
     size_t nb = (size_t)((width + 7) >> 3);
     std::vector<uint8_t> out((size_t)width);
     if (one_plane) {
@@ -110,7 +119,7 @@ static std::vector<uint8_t> ab_plane_bytes(const std::vector<uint8_t> &raw, int 
 }
 
 class ValueStreamDecoder {
-public:
+  public:
     const std::vector<uint8_t> &b;
     size_t p;
     int width;
@@ -123,34 +132,53 @@ public:
                        const std::vector<uint32_t> &deltas, bool seq)
         : b(buf), p(off), width(w), dt(deltas), seq_on(seq) {}
 
-    uint8_t u8() { require(p < b.size(), "value stream eof"); return b[p++]; }
-    uint32_t u32() { require(p + 4 <= b.size(), "value stream eof"); uint32_t x = load_u32(b,p); p+=4; return x; }
-    uint16_t u16() { require(p + 2 <= b.size(), "value stream eof"); uint16_t x=(uint16_t)(b[p]|(b[p+1]<<8)); p+=2; return x; }
+    uint8_t u8() {
+        require(p < b.size(), "value stream eof");
+        return b[p++];
+    }
+    uint32_t u32() {
+        require(p + 4 <= b.size(), "value stream eof");
+        uint32_t x = load_u32(b, p);
+        p += 4;
+        return x;
+    }
+    uint16_t u16() {
+        require(p + 2 <= b.size(), "value stream eof");
+        uint16_t x = (uint16_t)(b[p] | (b[p + 1] << 8));
+        p += 2;
+        return x;
+    }
 
     uint64_t delta_for(uint8_t c) {
         unsigned bits = c & 0x30;
         uint64_t idx = 0;
-        if (bits == 0) idx = u8();
-        else if (bits == 0x10) idx = u16();
-        else if (bits == 0x20) idx = u32();
-        else idx = 0;
-        if (idx >= dt.size()) throw Error("delta XTag index outside XList table");
+        if (bits == 0)
+            idx = u8();
+        else if (bits == 0x10)
+            idx = u16();
+        else if (bits == 0x20)
+            idx = u32();
+        else
+            idx = 0;
+        if (idx >= dt.size())
+            throw Error("delta XTag index outside XList table");
         return dt[idx];
     }
 
     uint64_t seq_for(uint8_t c) {
         unsigned hi = c & 0xc0;
-        if (hi == 0x40) return u16();
-        if (hi == 0x80) return u32();
-        if (hi == 0) return u8();
+        if (hi == 0x40)
+            return u16();
+        if (hi == 0x80)
+            return u32();
+        if (hi == 0)
+            return u8();
         throw Error("bad sequence-number mask");
     }
 
-    void emit(uint64_t t, const std::vector<uint8_t> &v) {
-        ev.push_back(ValueChange{t, 0, v});
-    }
+    void emit(uint64_t t, const std::vector<uint8_t> &v) { ev.push_back(ValueChange{t, 0, v}); }
 
-    std::vector<uint8_t> intbyte(uint64_t v) { return std::vector<uint8_t>{ (uint8_t)v }; }
+    std::vector<uint8_t> intbyte(uint64_t v) { return std::vector<uint8_t>{(uint8_t)v}; }
 
     void run() {
         uint8_t cp = u8();
@@ -159,37 +187,49 @@ public:
             uint64_t t = 0;
             for (;;) {
                 uint8_t c = u8();
-                if (((uint8_t)(c + 0x40)) < 2) break;
+                if (((uint8_t)(c + 0x40)) < 2)
+                    break;
                 unsigned lo = c & 0xf;
                 unsigned val = lo ? lo - 1 : u8();
                 t += delta_for(c);
                 uint64_t sq = seq_on ? seq_for(c) : 0;
-                ValueChange e; e.tick = t; e.sequence = sq; e.bytes = intbyte(val);
+                ValueChange e;
+                e.tick = t;
+                e.sequence = sq;
+                e.bytes = intbyte(val);
                 ev.push_back(std::move(e));
             }
         } else if (code == 4) {
             (void)u8();
             uint32_t bits = u32();
-            if (bits == 0 || bits > (1u << 20)) throw Error("implausible value bit count");
+            if (bits == 0 || bits > (1u << 20))
+                throw Error("implausible value bit count");
             uint64_t t = 0;
             for (;;) {
                 uint8_t c = u8();
-                if (((uint8_t)(c + 0x40)) < 2) break;
+                if (((uint8_t)(c + 0x40)) < 2)
+                    break;
                 t += delta_for(c);
                 uint64_t sq = seq_on ? seq_for(c) : 0;
                 require(p + bits <= b.size(), "BCN value eof");
-                ValueChange e; e.tick=t; e.sequence =sq; e.bytes.assign(b.begin()+p, b.begin()+p+bits); p+=bits;
+                ValueChange e;
+                e.tick = t;
+                e.sequence = sq;
+                e.bytes.assign(b.begin() + p, b.begin() + p + bits);
+                p += bits;
                 ev.push_back(std::move(e));
             }
         } else if (code == 10) {
             (void)u8();
             uint32_t bits = u32();
-            if (bits == 0 || bits > (1u << 20)) throw Error("implausible value bit count");
+            if (bits == 0 || bits > (1u << 20))
+                throw Error("implausible value bit count");
             size_t nw = (size_t)((bits + 31) >> 5);
             uint64_t t = 0;
             for (;;) {
                 uint8_t c = u8();
-                if (((uint8_t)(c + 0x40)) < 2) break;
+                if (((uint8_t)(c + 0x40)) < 2)
+                    break;
                 t += delta_for(c);
                 uint64_t sq = seq_on ? seq_for(c) : 0;
                 std::vector<uint32_t> words;
@@ -200,50 +240,66 @@ public:
                         words.push_back(second);
                         words.push_back(first);
                     }
-                    ValueChange e; e.tick=t; e.sequence =sq; e.bytes=cd_plane_bytes(words, (int)bits);
+                    ValueChange e;
+                    e.tick = t;
+                    e.sequence = sq;
+                    e.bytes = cd_plane_bytes(words, (int)bits);
                     ev.push_back(std::move(e));
                 } else {
                     for (size_t i = 0; i < nw; ++i) {
                         words.push_back(u32());
                         words.push_back(0);
                     }
-                    ValueChange e; e.tick=t; e.sequence =sq; e.bytes=cd_plane_bytes(words, (int)bits);
+                    ValueChange e;
+                    e.tick = t;
+                    e.sequence = sq;
+                    e.bytes = cd_plane_bytes(words, (int)bits);
                     ev.push_back(std::move(e));
                 }
             }
         } else if (code == 11) {
             (void)u8();
             uint32_t bits = u32();
-            if (bits == 0 || bits > (1u << 20)) throw Error("implausible value bit count");
+            if (bits == 0 || bits > (1u << 20))
+                throw Error("implausible value bit count");
             size_t nb = (size_t)((bits + 7) >> 3);
             uint64_t t = 0;
             for (;;) {
                 uint8_t c = u8();
-                if (((uint8_t)(c + 0x40)) < 2) break;
+                if (((uint8_t)(c + 0x40)) < 2)
+                    break;
                 t += delta_for(c);
                 uint64_t sq = seq_on ? seq_for(c) : 0;
                 std::vector<uint8_t> raw;
                 bool one = (c & 8) != 0;
                 size_t n = one ? nb : 2 * nb;
                 require(p + n <= b.size(), "AB_MEM value eof");
-                raw.assign(b.begin()+p, b.begin()+p+n); p += n;
-                ValueChange e; e.tick=t; e.sequence =sq; e.bytes=ab_plane_bytes(raw, (int)bits, one);
+                raw.assign(b.begin() + p, b.begin() + p + n);
+                p += n;
+                ValueChange e;
+                e.tick = t;
+                e.sequence = sq;
+                e.bytes = ab_plane_bytes(raw, (int)bits, one);
                 ev.push_back(std::move(e));
             }
         } else if (code == 6) {
             // BCN_VHDL_CBUS_ReadVCOnDemand: ceil(bits/2) raw bytes per value.
             (void)u8();
             uint32_t bits = u32();
-            if (bits == 0 || bits > (1u << 20)) throw Error("implausible value bit count");
+            if (bits == 0 || bits > (1u << 20))
+                throw Error("implausible value bit count");
             size_t vlen = (size_t)(((bits - 1) >> 1) + 1);
             uint64_t t = 0;
             for (;;) {
                 uint8_t c = u8();
-                if (((uint8_t)(c + 0x40)) < 2) break;
+                if (((uint8_t)(c + 0x40)) < 2)
+                    break;
                 t += delta_for(c);
                 uint64_t sq = seq_on ? seq_for(c) : 0;
                 require(p + vlen <= b.size(), "VHDL CBUS value eof");
-                ValueChange e; e.tick=t; e.sequence =sq;
+                ValueChange e;
+                e.tick = t;
+                e.sequence = sq;
                 // One nibble per VHDL bit value; low nibble comes first.
                 e.bytes.resize((size_t)bits);
                 for (uint32_t k = 0; k < bits; ++k) {
@@ -258,12 +314,14 @@ public:
             // but each branch reads the two words in ascending order.
             (void)u8();
             uint32_t bits = u32();
-            if (bits == 0 || bits > (1u << 20)) throw Error("implausible value bit count");
+            if (bits == 0 || bits > (1u << 20))
+                throw Error("implausible value bit count");
             size_t nw = (size_t)((bits + 31) >> 5);
             uint64_t t = 0;
             for (;;) {
                 uint8_t c = u8();
-                if (((uint8_t)(c + 0x40)) < 2) break;
+                if (((uint8_t)(c + 0x40)) < 2)
+                    break;
                 t += delta_for(c);
                 uint64_t sq = seq_on ? seq_for(c) : 0;
                 std::vector<uint32_t> words;
@@ -278,7 +336,10 @@ public:
                         words.push_back(0);
                     }
                 }
-                ValueChange e; e.tick=t; e.sequence =sq; e.bytes=cd_plane_bytes(words, (int)bits);
+                ValueChange e;
+                e.tick = t;
+                e.sequence = sq;
+                e.bytes = cd_plane_bytes(words, (int)bits);
                 ev.push_back(std::move(e));
             }
         } else {
@@ -288,10 +349,9 @@ public:
     }
 };
 
+} // namespace
 
-}  // namespace
-
-void decode_value_changes(Document& doc) {
+void decode_value_changes(Document &doc) {
 
     size_t H = (size_t)doc.header_size_units << 8;
     size_t close = H;
@@ -304,14 +364,20 @@ void decode_value_changes(Document& doc) {
     std::vector<uint8_t> xb;
     while (xb.size() < xtotal) {
         require(xp + 4 <= doc.data.size(), "XList block-length eof");
-        uint32_t ln = load_u32(doc.data, xp); xp += 4;
+        uint32_t ln = load_u32(doc.data, xp);
+        xp += 4;
         require(xp + ln <= doc.data.size(), "XList block eof");
         std::vector<uint8_t> comp(doc.data.begin() + xp, doc.data.begin() + xp + ln);
         xp += ln;
         auto cand = decompressor().candidates(comp);
         const std::vector<uint8_t> *pick = nullptr;
-        for (auto &c : cand) if (!c.empty() && c[0] == 0xfe) { pick = &c; break; }
-        if (!pick) throw Error("XList chunk: no decompressed candidate starts with 0xfe");
+        for (auto &c : cand)
+            if (!c.empty() && c[0] == 0xfe) {
+                pick = &c;
+                break;
+            }
+        if (!pick)
+            throw Error("XList chunk: no decompressed candidate starts with 0xfe");
         xb.insert(xb.end(), pick->begin(), pick->end());
     }
     require(xb.size() == xtotal, "XList decompressed length mismatch");
@@ -322,51 +388,79 @@ void decode_value_changes(Document& doc) {
             require(xb[q] == 0xfe, "XList entry does not start with 0xfe");
             ++q;
             require(q + 4 <= xb.size(), "XList count eof");
-            uint32_t cnt = load_u32(xb, q); q += 4;
-            if (cnt == 0) continue;
+            uint32_t cnt = load_u32(xb, q);
+            q += 4;
+            if (cnt == 0)
+                continue;
             require(q < xb.size(), "XList element-size eof");
             uint8_t esz = xb[q++];
-            if (esz != 4 && esz != 8) throw Error("XList element size not 4/8");
+            if (esz != 4 && esz != 8)
+                throw Error("XList element size not 4/8");
             std::vector<uint32_t> vals;
             uint32_t remain = cnt;
-            unsigned ctrl = 0; int ctl_left = 0;
+            unsigned ctrl = 0;
+            int ctl_left = 0;
             while (remain--) {
                 if (ctl_left == 0) {
                     require(q < xb.size(), "XList control eof");
-                    ctrl = xb[q++]; ctl_left = 4;
+                    ctrl = xb[q++];
+                    ctl_left = 4;
                 }
-                unsigned tag = ctrl & 3; ctrl >>= 2; --ctl_left;
+                unsigned tag = ctrl & 3;
+                ctrl >>= 2;
+                --ctl_left;
                 uint64_t v = 0;
-                if (tag == 0) { require(q < xb.size(), "XList u8 eof"); v = xb[q++]; }
-                else if (tag == 1) { require(q + 2 <= xb.size(), "XList u16 eof"); v = (uint16_t)(xb[q] | (xb[q+1]<<8)); q += 2; }
-                else if (tag == 2) { require(q + 4 <= xb.size(), "XList u32 eof"); v = load_u32(xb, q); q += 4; }
-                else throw Error("XList tag 3 not supported");
+                if (tag == 0) {
+                    require(q < xb.size(), "XList u8 eof");
+                    v = xb[q++];
+                } else if (tag == 1) {
+                    require(q + 2 <= xb.size(), "XList u16 eof");
+                    v = (uint16_t)(xb[q] | (xb[q + 1] << 8));
+                    q += 2;
+                } else if (tag == 2) {
+                    require(q + 4 <= xb.size(), "XList u32 eof");
+                    v = load_u32(xb, q);
+                    q += 4;
+                } else
+                    throw Error("XList tag 3 not supported");
                 vals.push_back((uint32_t)v);
             }
-            if (deltas.empty()) deltas = std::move(vals);
+            if (deltas.empty())
+                deltas = std::move(vals);
         }
     }
-    if (deltas.empty()) throw Error("empty XList delta table");
+    if (deltas.empty())
+        throw Error("empty XList delta table");
 
     // --- Locate value-block layout entries.  The table isn't at a
     // documented fixed offset, so find candidate (u64 off,u32 len)
     // entries that really decompress, excluding tree/var layouts. ---
     std::set<std::pair<uint64_t, uint32_t>> known_layout, seen_layout;
-    for (const auto& t : doc.tree_blocks) known_layout.insert({t.offset, t.length});
-    for (const auto& v : doc.var_blocks) known_layout.insert({v.offset, v.length});
+    for (const auto &t : doc.tree_blocks)
+        known_layout.insert({t.offset, t.length});
+    for (const auto &v : doc.var_blocks)
+        known_layout.insert({v.offset, v.length});
 
-    struct Extra { uint64_t off; uint32_t len; std::vector<std::vector<uint8_t>> cand; };
+    struct Extra {
+        uint64_t off;
+        uint32_t len;
+        std::vector<std::vector<uint8_t>> cand;
+    };
     std::vector<Extra> extras;
     for (size_t q = 0; q + 12 <= doc.data.size(); ++q) {
         uint64_t o = load_u64(doc.data, q);
         uint32_t l = load_u32(doc.data, q + 8);
-        if (o == 0 || l < 8 || o >= doc.data.size() || l > doc.data.size() - o) continue;
-        std::pair<uint64_t,uint32_t> key{o,l};
-        if (known_layout.count(key)) continue;
-        if (!seen_layout.insert(key).second) continue;
+        if (o == 0 || l < 8 || o >= doc.data.size() || l > doc.data.size() - o)
+            continue;
+        std::pair<uint64_t, uint32_t> key{o, l};
+        if (known_layout.count(key))
+            continue;
+        if (!seen_layout.insert(key).second)
+            continue;
         std::vector<uint8_t> comp(doc.data.begin() + o, doc.data.begin() + o + l);
         auto cand = decompressor().candidates(comp);
-        if (!cand.empty()) extras.push_back(Extra{o,l,std::move(cand)});
+        if (!cand.empty())
+            extras.push_back(Extra{o, l, std::move(cand)});
     }
     std::sort(extras.begin(), extras.end(),
               [](const Extra &a, const Extra &b) { return a.off < b.off; });
@@ -383,7 +477,8 @@ void decode_value_changes(Document& doc) {
     // the in-memory constructor and are not a plain file field.  In the
     // verified samples the value-layout scan yields exactly the VC blocks
     // followed by one VC-chain block, in file order.
-    if (extras.size() < 2 || (size_t)doc.value_block_count + doc.value_chain_block_count != extras.size()) {
+    if (extras.size() < 2 ||
+        (size_t)doc.value_block_count + doc.value_chain_block_count != extras.size()) {
         doc.value_block_count = (uint32_t)extras.size() - 1;
         doc.value_chain_block_count = 1;
     }
@@ -392,7 +487,7 @@ void decode_value_changes(Document& doc) {
     std::map<uint64_t, int> id_width;
     std::map<uint64_t, int> id_type;
     std::map<uint64_t, uint8_t> id_flags;
-    for (const auto& v : doc.variables) {
+    for (const auto &v : doc.variables) {
         if (!id_width.count(v.idcode)) {
             id_width[v.idcode] = v.lbit - v.rbit + 1;
             id_type[v.idcode] = v.type;
@@ -400,11 +495,14 @@ void decode_value_changes(Document& doc) {
         }
     }
     std::vector<uint64_t> all_ids, use_ids;
-    for (auto &kv : id_width) all_ids.push_back(kv.first);
+    for (auto &kv : id_width)
+        all_ids.push_back(kv.first);
     for (auto id : all_ids) {
-        if (id_flags[id] != 0x30) use_ids.push_back(id);
+        if (id_flags[id] != 0x30)
+            use_ids.push_back(id);
     }
-    if (use_ids.size() == all_ids.size()) use_ids = all_ids;
+    if (use_ids.size() == all_ids.size())
+        use_ids = all_ids;
 
     // --- Find the descriptor-chain start and the seq-number mode.  Try
     // both seq modes and all candidate decompressions; a wrong start
@@ -426,18 +524,27 @@ void decode_value_changes(Document& doc) {
                     for (size_t ii = 0; ii < use_ids.size(); ++ii) {
                         try {
                             DescRec d = parse_value_descriptor(cc, pp);
-                            if (d.count > 10000000ull) { ok = false; break; }
+                            if (d.count > 10000000ull) {
+                                ok = false;
+                                break;
+                            }
                             if (d.wvc) {
-                                ValueStreamDecoder ds(cc, d.data_off,
-                                                      id_width[use_ids[ii]], deltas, seq);
+                                ValueStreamDecoder ds(cc, d.data_off, id_width[use_ids[ii]], deltas,
+                                                      seq);
                                 ds.run();
-                                if (ds.ev.size() != d.count) { ok = false; break; }
+                                if (ds.ev.size() != d.count) {
+                                    ok = false;
+                                    break;
+                                }
                                 pp = ds.end;
                             } else {
                                 pp = d.end;
                             }
                             dd.push_back(d);
-                        } catch (const Error &) { ok = false; break; }
+                        } catch (const Error &) {
+                            ok = false;
+                            break;
+                        }
                     }
                     if (ok && pp == cc.size() && dd.size() == use_ids.size()) {
                         scands.push_back(StartCand{&cc, seq, std::move(dd)});
@@ -448,8 +555,8 @@ void decode_value_changes(Document& doc) {
     }
     if (scands.empty())
         throw Error("could not locate VC-chain descriptor start (extra blocks=" +
-                        std::to_string(extras.size()) + ", n_vc=" +
-                        std::to_string(doc.value_block_count) + ")");
+                    std::to_string(extras.size()) +
+                    ", n_vc=" + std::to_string(doc.value_block_count) + ")");
 
     // There can be several byte offsets from which a superficially valid
     // descriptor split exists.  Only the correct one also decodes all VC
@@ -463,8 +570,8 @@ void decode_value_changes(Document& doc) {
             for (size_t ii = 0; ii < use_ids.size(); ++ii) {
                 const DescRec &d = descs[ii];
                 if (d.wvc) {
-                    ValueStreamDecoder ds(chainp, d.data_off, id_width[use_ids[ii]],
-                                          deltas, seq_mode);
+                    ValueStreamDecoder ds(chainp, d.data_off, id_width[use_ids[ii]], deltas,
+                                          seq_mode);
                     ds.run();
                     require(ds.ev.size() == d.count, "WVC event count mismatch");
                     out[ii] = std::move(ds.ev);
@@ -473,29 +580,38 @@ void decode_value_changes(Document& doc) {
             for (uint32_t bi = 0; bi < doc.value_block_count; ++bi) {
                 std::vector<size_t> idxs;
                 for (size_t ii = 0; ii < descs.size(); ++ii)
-                    if (!descs[ii].wvc && descs[ii].block_idx == bi) idxs.push_back(ii);
-                if (idxs.empty()) continue;
-                int bestscore = -1; int bestcand = -1;
+                    if (!descs[ii].wvc && descs[ii].block_idx == bi)
+                        idxs.push_back(ii);
+                if (idxs.empty())
+                    continue;
+                int bestscore = -1;
+                int bestcand = -1;
                 for (size_t ci = 0; ci < extras[bi].cand.size(); ++ci) {
                     int score = 0;
                     for (size_t ii : idxs) {
                         const DescRec &d = descs[ii];
                         try {
-                            if (d.block_off >= extras[bi].cand[ci].size()) continue;
+                            if (d.block_off >= extras[bi].cand[ci].size())
+                                continue;
                             ValueStreamDecoder ds(extras[bi].cand[ci], d.block_off,
                                                   id_width[use_ids[ii]], deltas, seq_mode);
                             ds.run();
-                            if (ds.ev.size() == d.count) ++score;
-                        } catch (const Error &) {}
+                            if (ds.ev.size() == d.count)
+                                ++score;
+                        } catch (const Error &) {
+                        }
                     }
-                    if (score > bestscore) { bestscore = score; bestcand = (int)ci; }
+                    if (score > bestscore) {
+                        bestscore = score;
+                        bestcand = (int)ci;
+                    }
                 }
-                if (bestscore != (int)idxs.size()) throw Error("bad VC block candidate");
+                if (bestscore != (int)idxs.size())
+                    throw Error("bad VC block candidate");
                 auto &vb = extras[bi].cand[bestcand];
                 for (size_t ii : idxs) {
                     const DescRec &d = descs[ii];
-                    ValueStreamDecoder ds(vb, d.block_off, id_width[use_ids[ii]],
-                                          deltas, seq_mode);
+                    ValueStreamDecoder ds(vb, d.block_off, id_width[use_ids[ii]], deltas, seq_mode);
                     ds.run();
                     require(ds.ev.size() == d.count, "VC event count mismatch");
                     out[ii] = std::move(ds.ev);
@@ -509,7 +625,6 @@ void decode_value_changes(Document& doc) {
         }
     }
     throw Error("no VC-chain start candidate decoded all value blocks");
-
 }
 
-}  // namespace openfsdb::detail
+} // namespace openfsdb::detail

@@ -7,14 +7,16 @@
 namespace openfsdb::detail {
 namespace {
 static uint64_t element_size_impl(uint32_t v,
-        const std::unordered_map<uint32_t, ArrayType>& arrays) {
+                                  const std::unordered_map<uint32_t, ArrayType> &arrays) {
     if (v < 0x4f) {
-        if (v == 8) return 32;   // verified primitive widths
+        if (v == 8)
+            return 32; // verified primitive widths
         return 1;
     }
     auto it = arrays.find(v);
-    if (it == arrays.end()) return 1;
-    const ArrayType& ad = it->second;
+    if (it == arrays.end())
+        return 1;
+    const ArrayType &ad = it->second;
     uint64_t r = element_size_impl(ad.base, arrays);
     for (auto &d : ad.dims) {
         uint64_t a = d.first, b = d.second;
@@ -23,47 +25,52 @@ static uint64_t element_size_impl(uint32_t v,
     return r;
 }
 
-
-}  // namespace
+} // namespace
 
 // Sequential walk of a decompressed 5.4 field-type block: field descriptors,
 // array/enum/struct type definitions and all member entries.  The block is
 // rejected unless the 0x80 end marker lands at the exact end of the buffer.
-bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out) {
+bool parse_field_type_block(const std::vector<uint8_t> &fx, FieldTypeTable &out) {
     try {
         Cursor c(fx);
-        auto& fm = out.fields;
-        auto& arrays = out.arrays;
-        auto& type_sizes = out.type_sizes;
-        auto& structs = out.structs;
+        auto &fm = out.fields;
+        auto &arrays = out.arrays;
+        auto &type_sizes = out.type_sizes;
+        auto &structs = out.structs;
         while (c.p < fx.size()) {
             uint8_t t = c.u8();
             if (t == 0x80) {
                 return c.p == fx.size();
             }
             if (t == 0x15) {
-                c.u8();                       // per-record flag
+                c.u8(); // per-record flag
                 uint8_t mask = c.u8();
                 uint32_t fid = (mask & 0x40) ? c.u32() : c.u16();
                 auto rd_count = [&](uint8_t bits) -> uint64_t {
                     uint8_t m = mask & bits;
-                    if (m == 0) return c.u8();
-                    if (m == 0x10 || m == 4) return c.u16();
-                    if (m == 0x20 || m == 8) return c.u32();
+                    if (m == 0)
+                        return c.u8();
+                    if (m == 0x10 || m == 4)
+                        return c.u16();
+                    if (m == 0x20 || m == 8)
+                        return c.u32();
                     throw Error("bad MDF field count width");
                 };
                 uint64_t nv = rd_count(0x30), ns = rd_count(0x0c);
-                if (nv > 100000 || ns > 100000) return false;
+                if (nv > 100000 || ns > 100000)
+                    return false;
                 FieldDescriptor d;
                 if (!(mask & 2)) {
                     d.name = c.str();
                     d.has_name = true;
                 }
-                for (uint64_t i = 0; i < ns; ++i) d.children.push_back(c.str());
+                for (uint64_t i = 0; i < ns; ++i)
+                    d.children.push_back(c.str());
                 d.members.resize((size_t)nv);
                 uint8_t g = 0;
                 for (uint64_t i = 0; i < nv; ++i) {
-                    if ((i & 3) == 0) g = c.u8();
+                    if ((i & 3) == 0)
+                        g = c.u8();
                     unsigned w;
                     if ((i & 3) == 0) {
                         uint8_t m = g & 0xc0;
@@ -78,14 +85,16 @@ bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out)
                         uint8_t m = g & 3;
                         w = m == 0 ? 1 : m == 1 ? 2 : m == 2 ? 4 : 0;
                     }
-                    if (!w) return false;
+                    if (!w)
+                        return false;
                     uint32_t val = w == 1 ? c.u8() : w == 2 ? c.u16() : c.u32();
                     uint8_t a = c.u8(), b = c.u8();
                     d.members[(size_t)i].value = val;
                     d.members[(size_t)i].dir = a;
                     d.members[(size_t)i].tag = b;
                 }
-                for (uint64_t i = 0; i < nv; ++i) d.members[(size_t)i].name = c.str();
+                for (uint64_t i = 0; i < nv; ++i)
+                    d.members[(size_t)i].name = c.str();
                 fm[fid] = std::move(d);
                 continue;
             }
@@ -96,7 +105,8 @@ bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out)
                 uint32_t base = bt == 0x10 ? c.u16() : bt == 0x20 ? c.u32() : c.u8();
                 uint8_t cm = st & 0x0c;
                 uint64_t n = cm == 4 ? c.u16() : cm == 8 ? c.u32() : c.u8();
-                if (n > 100000) return false;
+                if (n > 100000)
+                    return false;
                 std::vector<std::pair<uint32_t, uint32_t>> dims;
                 dims.reserve((size_t)n);
                 uint8_t prev = 0;
@@ -104,7 +114,8 @@ bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out)
                     return w == 0 ? 0 : w == 1 ? c.u8() : w == 2 ? c.u16() : c.u32();
                 };
                 for (uint64_t i = 0; i < n; ++i) {
-                    if ((i & 1) == 0) prev = c.u8();
+                    if ((i & 1) == 0)
+                        prev = c.u8();
                     uint8_t a = prev;
                     unsigned w1, w2;
                     if ((i & 1) == 0) {
@@ -132,7 +143,8 @@ bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out)
                 uint8_t bt = st & 0x30;
                 uint32_t base = bt == 0x10 ? c.u16() : bt == 0x20 ? c.u32() : c.u8();
                 uint64_t n = (st & 8) ? c.u16() : c.u8();
-                if (n > 100000) return false;
+                if (n > 100000)
+                    return false;
                 std::vector<std::pair<uint32_t, uint32_t>> dims;
                 dims.reserve((size_t)n);
                 uint8_t prev = 0;
@@ -140,7 +152,8 @@ bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out)
                     return w == 0 ? 0 : w == 1 ? c.u8() : w == 2 ? c.u16() : c.u32();
                 };
                 for (uint64_t i = 0; i < n; ++i) {
-                    if ((i & 1) == 0) prev = c.u8();
+                    if ((i & 1) == 0)
+                        prev = c.u8();
                     uint8_t a = prev;
                     unsigned w1, w2;
                     if ((i & 1) == 0) {
@@ -165,20 +178,27 @@ bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out)
             if (t == 0x0c || t == 0x11 || t == 0x12 || t == 0x17 || t == 0x19) {
                 uint8_t st = c.u8();
                 uint32_t sfid = (st & 0x40) ? c.u32() : c.u16();
-                uint64_t mc = (st & 0x30) == 0x10 ? c.u16() : (st & 0x30) == 0x20 ? c.u32() : c.u8();
+                uint64_t mc = (st & 0x30) == 0x10   ? c.u16()
+                              : (st & 0x30) == 0x20 ? c.u32()
+                                                    : c.u8();
                 (void)((st & 3) == 1 ? c.u16() : (st & 3) == 2 ? c.u32() : c.u8());
-                if (mc > 100000) return false;
+                if (mc > 100000)
+                    return false;
                 uint8_t gmask = 0;
                 std::vector<uint32_t> stypes;
                 stypes.reserve((size_t)mc);
                 for (uint64_t i = 0; i < mc; ++i) {
-                    if ((i & 7) == 0) gmask = c.u8();
-                    if (gmask & (1u << (i & 7))) stypes.push_back(c.u32());
-                    else stypes.push_back(c.u8());
+                    if ((i & 7) == 0)
+                        gmask = c.u8();
+                    if (gmask & (1u << (i & 7)))
+                        stypes.push_back(c.u32());
+                    else
+                        stypes.push_back(c.u8());
                 }
                 std::vector<std::string> snames;
                 snames.reserve((size_t)mc);
-                for (uint64_t i = 0; i < mc; ++i) snames.push_back(c.str());
+                for (uint64_t i = 0; i < mc; ++i)
+                    snames.push_back(c.str());
                 StructType sd;
                 sd.types = std::move(stypes);
                 sd.names = std::move(snames);
@@ -192,12 +212,16 @@ bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out)
                 uint32_t base = bt == 0x10 ? c.u16() : bt == 0x20 ? c.u32() : c.u8();
                 uint8_t cm = st & 0x0c;
                 uint64_t n = cm == 4 ? c.u16() : cm == 8 ? c.u32() : c.u8();
-                if (n > 100000) return false;
-                if (st & 2) c.str();
-                for (uint64_t i = 0; i < n; ++i) c.str();
+                if (n > 100000)
+                    return false;
+                if (st & 2)
+                    c.str();
+                for (uint64_t i = 0; i < n; ++i)
+                    c.str();
                 uint64_t es = element_size_impl(base, arrays);
                 type_sizes[fid] = es;
-                if (n && es > (uint64_t)fx.size() / n) return false;
+                if (n && es > (uint64_t)fx.size() / n)
+                    return false;
                 c.skip((size_t)(n * es));
                 continue;
             }
@@ -222,7 +246,8 @@ uint64_t FieldTypeTable::element_size(uint32_t type) const {
 }
 
 uint64_t FieldTypeTable::flatten_count(uint32_t type) const {
-    if (type < 0x4f) return 1;
+    if (type < 0x4f)
+        return 1;
     auto it = arrays.find(type);
     if (it == arrays.end()) {
         auto sit = structs.find(type);
@@ -234,12 +259,11 @@ uint64_t FieldTypeTable::flatten_count(uint32_t type) const {
         }
         return 1;
     }
-    const ArrayType& ad = it->second;
+    const ArrayType &ad = it->second;
     size_t dimensions = ad.dims.size();
     // 5.6 WRL arrays use a zero-width last dimension that is not a real
     // flattened variable slot.  Keep this historical correction explicit.
-    if (ad.kind == 0x0f && ad.base < 0x4f &&
-        (ad.base <= 5 || ad.base == 0x3c) && dimensions > 0)
+    if (ad.kind == 0x0f && ad.base < 0x4f && (ad.base <= 5 || ad.base == 0x3c) && dimensions > 0)
         --dimensions;
     uint64_t result = ad.base >= 0x4f ? flatten_count(ad.base) : 1;
     for (size_t i = 0; i < dimensions; ++i) {
@@ -250,4 +274,4 @@ uint64_t FieldTypeTable::flatten_count(uint32_t type) const {
     return result;
 }
 
-}  // namespace openfsdb::detail
+} // namespace openfsdb::detail

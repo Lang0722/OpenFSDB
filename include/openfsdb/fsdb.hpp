@@ -18,12 +18,12 @@ namespace openfsdb {
 
 // All parser failures are reported as this exception type.
 class Error : public std::runtime_error {
-public:
+  public:
     using std::runtime_error::runtime_error;
 };
 
 struct FileInfo {
-    std::string version;        // e.g. "6.0"
+    std::string version; // e.g. "6.0"
     int major = 0;
     int minor = 0;
     uint32_t file_type = 0;
@@ -43,9 +43,9 @@ struct Scope {
     std::string path;
     std::string name;
     std::string module;
-    uint64_t var_start = 0;     // encoded var_start_log_uoff
-    uint32_t token = 0;         // tree token that introduced this scope
-    uint32_t field_id = 0;      // MDF field descriptor id (0 for classic scopes)
+    uint64_t var_start = 0; // encoded var_start_log_uoff
+    uint32_t token = 0;     // tree token that introduced this scope
+    uint32_t field_id = 0;  // MDF field descriptor id (0 for classic scopes)
 };
 
 struct Variable {
@@ -58,45 +58,45 @@ struct Variable {
     int dtid = 0;
     int dir = 0;
     uint8_t flags = 0;
-    int extra = -1;              // packed attribute byte, -1 when absent
+    int extra = -1; // packed attribute byte, -1 when absent
 };
 
 struct ValueChange {
     uint64_t tick = 0;
     uint64_t sequence = 0;
-    std::vector<uint8_t> bytes;  // normalized value bytes (see docs/FORMAT.md)
+    std::vector<uint8_t> bytes; // normalized value bytes (see docs/FORMAT.md)
 };
 
 // Read-only view of one FSDB file.  Constructing a File loads the container
 // header and all scope/variable metadata.  Value changes are decoded lazily.
 class File {
-public:
-    explicit File(const std::string& path);
+  public:
+    explicit File(const std::string &path);
 
     // Convenience entry point for callers that already have the whole file.
     static File from_bytes(std::vector<uint8_t> bytes);
 
     ~File();
-    File(File&&) noexcept;
-    File& operator=(File&&) noexcept;
-    File(const File&) = delete;
-    File& operator=(const File&) = delete;
+    File(File &&) noexcept;
+    File &operator=(File &&) noexcept;
+    File(const File &) = delete;
+    File &operator=(const File &) = delete;
 
-    const FileInfo& info() const noexcept;
-    const std::vector<Scope>& scopes() const noexcept;
-    const std::vector<Variable>& variables() const noexcept;
+    const FileInfo &info() const noexcept;
+    const std::vector<Scope> &scopes() const noexcept;
+    const std::vector<Variable> &variables() const noexcept;
     std::size_t tree_block_count() const noexcept;
 
     // Decode value changes into idcode -> ordered events.  Repeated calls are
     // cheap.  Throws Error for layouts whose value stream is not supported.
-    const std::map<uint64_t, std::vector<ValueChange>>& value_changes();
+    const std::map<uint64_t, std::vector<ValueChange>> &value_changes();
 
-private:
+  private:
     struct Impl;
     explicit File(std::unique_ptr<Impl> impl);
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace openfsdb
+} // namespace openfsdb
 
-#endif  // OPENFSDB_FSDB_HPP
+#endif // OPENFSDB_FSDB_HPP

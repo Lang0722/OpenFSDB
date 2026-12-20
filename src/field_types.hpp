@@ -48,6 +48,6 @@ struct FieldTypeTable {
 
 // Parse one decompressed field-type block.  Returns false (leaving `out`
 // unmodified) if the bytes are not a complete, valid field-type block.
-bool parse_field_type_block(const std::vector<uint8_t>& fx, FieldTypeTable& out);
+bool parse_field_type_block(const std::vector<uint8_t> &fx, FieldTypeTable &out);
 
-}  // namespace openfsdb::detail
+} // namespace openfsdb::detail

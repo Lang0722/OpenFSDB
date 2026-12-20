@@ -87,6 +87,13 @@ stack.  Tokens verified so far:
 | `0x3f..0x45` | SV scope (0x44 has an extra string) |
 | `<=0x3e` or `0x51..0x63` | classic scope: name, module, one legacy string, flags, var_start |
 
+Tree decompression candidates are scored before one is accepted: scope names
+and paths that are empty or not printable ASCII reduce the score, printable
+ones increase it.  This avoids accepting a syntactically lucky longer/shorter
+compressed candidate whose first byte becomes a fake scope (observed on a 5.3
+multi-core sample).  All candidates are tried; the highest score wins and ties
+keep the first candidate.
+
 All var-start widths use `flags&3`: 0=none, 1=u32, 2=u64, 3=extra-info stream
 (not supported).  The `flags&4` bit with `flags&8==0` introduces a previous
 link skipped by `peek_prev_link`.  A tree block must end with `0xff`.

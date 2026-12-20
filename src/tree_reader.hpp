@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-#include "openfsdb/fsdb.hpp"
 #include "field_types.hpp"
+#include "openfsdb/fsdb.hpp"
 
 namespace openfsdb::detail {
 
@@ -16,7 +16,7 @@ struct TreeBlock {
 
 // Decode one decompressed scope-tree token block.  MDF child-name tokens
 // (0xfb) need the field-descriptor table; pass nullptr for classic blocks.
-TreeBlock parse_tree_block(const std::vector<uint8_t>& bytes,
-                           const FieldTypeTable* field_types = nullptr,
-                           const std::string& path_separator = ".");
-}  // namespace openfsdb::detail
+TreeBlock parse_tree_block(const std::vector<uint8_t> &bytes,
+                           const FieldTypeTable *field_types = nullptr,
+                           const std::string &path_separator = ".");
+} // namespace openfsdb::detail

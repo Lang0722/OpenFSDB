@@ -9,17 +9,18 @@
 
 namespace openfsdb::detail {
 
-inline void require(bool condition, const char* message) {
-    if (!condition) throw Error(message);
+inline void require(bool condition, const char *message) {
+    if (!condition)
+        throw Error(message);
 }
 
 // Bounds-checked little-endian reader over one in-memory FSDB block.
 class Cursor {
-public:
-    explicit Cursor(const std::vector<uint8_t>& bytes, size_t offset = 0)
+  public:
+    explicit Cursor(const std::vector<uint8_t> &bytes, size_t offset = 0)
         : bytes_(bytes), p(offset) {}
 
-    const std::vector<uint8_t>& bytes_;
+    const std::vector<uint8_t> &bytes_;
     size_t p;
 
     uint8_t u8() {
@@ -48,9 +49,10 @@ public:
     }
     std::string str() {
         size_t q = p;
-        while (q < bytes_.size() && bytes_[q] != 0) ++q;
+        while (q < bytes_.size() && bytes_[q] != 0)
+            ++q;
         require(q < bytes_.size(), "unterminated string");
-        std::string s(reinterpret_cast<const char*>(&bytes_[p]), q - p);
+        std::string s(reinterpret_cast<const char *>(&bytes_[p]), q - p);
         p = q + 1;
         return s;
     }
@@ -60,30 +62,32 @@ public:
     }
 };
 
-inline uint32_t load_u32(const std::vector<uint8_t>& bytes, size_t offset) {
+inline uint32_t load_u32(const std::vector<uint8_t> &bytes, size_t offset) {
     require(offset + 4 <= bytes.size(), "u32 out of range");
     uint32_t v;
     std::memcpy(&v, &bytes[offset], 4);
     return v;
 }
 
-inline uint64_t load_u64(const std::vector<uint8_t>& bytes, size_t offset) {
+inline uint64_t load_u64(const std::vector<uint8_t> &bytes, size_t offset) {
     require(offset + 8 <= bytes.size(), "u64 out of range");
     uint64_t v;
     std::memcpy(&v, &bytes[offset], 8);
     return v;
 }
 
-inline std::string cstr_at(const std::vector<uint8_t>& bytes, size_t offset, size_t limit) {
+inline std::string cstr_at(const std::vector<uint8_t> &bytes, size_t offset, size_t limit) {
     size_t end = offset;
-    while (end < offset + limit && end < bytes.size() && bytes[end]) ++end;
-    return std::string(reinterpret_cast<const char*>(&bytes[offset]), end - offset);
+    while (end < offset + limit && end < bytes.size() && bytes[end])
+        ++end;
+    return std::string(reinterpret_cast<const char *>(&bytes[offset]), end - offset);
 }
 
-inline bool printable_ascii(const std::string& s) {
+inline bool printable_ascii(const std::string &s) {
     for (unsigned char c : s)
-        if (c < 0x20 || c >= 0x7f) return false;
+        if (c < 0x20 || c >= 0x7f)
+            return false;
     return true;
 }
 
-}  // namespace openfsdb::detail
+} // namespace openfsdb::detail

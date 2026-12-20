@@ -11,6 +11,7 @@ gate_meta	--meta	${VERDI_HOME}/demo/verilog/gate/gate.fsdb	867cfdff6bb0947efbda8
 gate_val	--values	${VERDI_HOME}/demo/verilog/gate/gate.fsdb	db085874563467e673167a4e2bd6747293df7324efc073d149667c2301cc39c9
 behav_meta	--meta	${VERDI_HOME}/demo/verilog/behav/behav.fsdb	d98b522b7ea1dec70c56ff1d58f542717ab6ad3801d038e99345278dc966aeec
 behav_val	--values	${VERDI_HOME}/demo/verilog/behav/behav.fsdb	2f257af51be9c4aee44ebeab67aa0f7c64a3d45ade21e9105b3030d3b7447740
+multicore_meta	--meta	${VERDI_HOME}/demo/hwsw_debug/multi_core/design.fsdb	518da28c3cf40cc90d160614235eb3e2177564a05911b9ee4b87c939850af287
 ace_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/batchMode/singleProtocol/ace_latency_throughput.fsdb	30183ea6403d79ba68cc9db773843e497d4936059b64036388d5e487cf893bca
 cpu_meta	--meta	${VERDI_HOME}/share/VIA/demo/waveform/cpu.fsdb	28e8290d189f702a01db16fb0cadafbb5331b661f56a375f470ea7824e0f1877
 socip_meta	--meta	${VERDI_HOME}/demo/IDX/EIP_Debug/minsoc/sim/soc_ip_boundary.fsdb	5a0870164bb67398440acd4287dab649f4bb785849e4a69e27296e886cea6264

@@ -18,7 +18,7 @@ struct Block {
 // Internal in-memory representation shared by the parser modules.
 struct Document {
     std::vector<uint8_t> data;
-    uint8_t header_size_units = 0;  // FSDB header block size is this << 8
+    uint8_t header_size_units = 0; // FSDB header block size is this << 8
     FileInfo info;
     FieldTypeTable field_types;
     bool field_types_loaded = false;
@@ -44,4 +44,4 @@ struct Document {
     void decode_values();
 };
 
-}  // namespace openfsdb::detail
+} // namespace openfsdb::detail
