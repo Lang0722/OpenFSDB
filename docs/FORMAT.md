@@ -1,0 +1,193 @@
+# OpenFSDB format notes
+
+This is the compact engineering reference for the layouts OpenFSDB knows.
+It describes what the code assumes and which facts were verified against the
+FsdbReader oracle.  It is not a complete specification of FSDB.
+
+All multi-byte integers are little endian.  `H` is `data[0x3c] << 8`; a
+file must have at least three such header blocks.  Named offsets in this file
+are relative to `H` unless noted.
+
+## Container
+
+* `data[4] == 0x48d93e1c` and `data[8] == 0x01020304` identify an FSDB file.
+* `data[0x40]` (u16) is `file_type`; bytes 0x42/0x43 are the displayed
+  `major.minor` version.  The independent oracle and the reader use the same
+  meaning for these bytes.
+* Scope separator, scale, simulation date and simulator version are fixed
+  C strings at `0x48/0x4c/0x60/0x80` with length limits 4/20/32/64.
+* At `H` are two u64 values bounding the **block-layout region**.  At
+  `2*H + 0x84/0x88` are the declared tree-block and var-block counts;
+  `2*H + 0xb0` is the declared variable-record count and `+0xa4` max idcode.
+* For the oldest layouts the layout region is `(prefix + pair)` records:
+  prefix is 9 bytes through 5.3 (13 from 5.4), followed by
+  `(u64 tree_off, u32 tree_len, u64 var_off, u32 var_len, 8 bytes)`.
+* Newer layout regions contain extra tables, so 5.4+ uses a structural
+  scan for such pairs and validates each tree block by decompressing and
+  parsing it.  A non-matching region is not accepted merely because its
+  offsets look plausible.
+* Some 6.x files have 8 var blocks but only 2 tree blocks.  After the pair
+  scan, every `(u64 off,u32 len)` candidate in the layout region that
+  decompresses (and does not parse as a tree) is collected.  Only if their
+  count equals the declared var-block count are they sorted and used.
+* 5.8 digital stores length candidates rather than absolute block offsets.
+  `H+0x98` is the data start.  For every next block a length candidate from
+  the layout region whose bytes decompress is selected; first decompressed
+  byte `0xfe` marks a tree block, anything else a var block.  This recovers
+  blocks for `novas.fsdb`, but its tree token stream is not yet decoded
+  (known limitation, see README).
+
+### Compression candidates
+
+Every compressed block may have a one-byte trailer and may use LZO1X,
+LZO1C, zlib, or one of several nested combinations (zlib then LZO, LZO twice,
+zlib twice).  `decompressor().candidates()` returns de-duplicated candidates
+in a fixed order.  Callers must validate a candidate by parsing it; the
+helper never chooses a compression recipe just by a signature.
+
+## Field-type block (FSDB 5.4+)
+
+`H+0xa0` points to a list: `u32 block_len`, block bytes, repeated, ending
+with length zero.  Each block is a sequence of records:
+
+* `0x15` — field descriptor.  Flags/mask encode the field id, the count
+  widths, child-scope names, then flattened member entries
+  `(value, dir, tag)` and member name strings.  Member values index either a
+  primitive type, an array type, or a struct type.
+* `0x0b/0x0f/0x10/0x16` — unpacked arrays; `0x02` — packed array.  Packed
+  dimension widths are encoded in a nibble mask whose width applies to the
+  dimension pair.  The first pair is repeated across alternating nibbles.
+* `0x0c/0x11/0x12/0x17/0x19` — enum/struct definitions: type-id list (1-byte
+  or 4-byte depending on mask) and member-name list.
+* `0x01` — enum instance; `0x00` — simple field record; `0x80` ends the
+  block.  Parsing succeeds only when the terminator is the final byte.
+* `FieldTypeTable::flatten_count` turns a field type into the number of
+  flattened variable slots.  Primitive types count as one.  Arrays multiply
+  dimension span (`|hi-lo|+1`) recursively; structs sum their members.
+  **5.6 WRL exception:** for `kind==0x0f` with a primitive base <=5 or
+  `0x3c`, the last dimension is a zero-width marker and is not multiplied.
+  This exception is visible in the exact `cpu.fsdb` and `test3.fsdb`
+  comparisons; keep it if you refactor the function.
+* `FieldTypeTable::element_size` is the recursive array element width used
+  by enum instance records.
+
+## Scope tree block token stream
+
+`parse_tree_block` records scopes and maintains a stack; paths join stack
+elements with the separator passed by the caller (OpenFSDB uses `.` for
+oracle-compatible public paths).  Each scope push and upscope pops that
+stack.  Tokens verified so far:
+
+| token | meaning |
+|---|---|
+| `0xfe` | begin tree; flags carry optional `begin_var_start` |
+| `0xfc/0xfd` | upscope; flags carry optional var-start/prev-link |
+| `0xfa` | MDF scope: string name, field id, flags/var_start |
+| `0xfb` | MDF child scope: no name; field id + child index, name comes from the parent field descriptor's child list |
+| `0x3f..0x45` | SV scope (0x44 has an extra string) |
+| `<=0x3e` or `0x51..0x63` | classic scope: name, module, one legacy string, flags, var_start |
+
+All var-start widths use `flags&3`: 0=none, 1=u32, 2=u64, 3=extra-info stream
+(not supported).  The `flags&4` bit with `flags&8==0` introduces a previous
+link skipped by `peek_prev_link`.  A tree block must end with `0xff`.
+Unsupported tokens throw `Error` with the exact offset; they are never
+guessed around.
+
+## Variable metadata
+
+### Classic sections (`classic_vars.cpp`)
+
+A classic var section ends at `0xff`.  Each variable starts with a type byte
+`<0xbf`, a C-string name, and flag byte `B`:
+
+* lbit width `B&3` (1→u8, 2→u16, 3→u32); rbit width `(B>>2)&3`;
+* idcode width `B&0x30`; when `0x30`, byte `D` follows (with optional u16
+  length prefix + bytes when `D&2`, and an E byte when `D&0x30==0x30`);
+* `B&0x40` reads the packed `extra` byte (high nibble direction low nibble
+  bytes-per-bit in the verified files);
+* `B&0x80` reads u16 `dtid`.
+The property/container tokens `c0,c9,d6,c2,ca` (u32 tag + string), `c4,c5`
+(string), `c7,cb` (flavour + u32 + string) and no-payload `c1,c3,c6,c8,d7`
+are skipped.  Unknown tokens ≥0xbf are errors.
+
+### MDF dense records — FSDB 5.4 (`mdf_vars.cpp`)
+
+The 5.4 block is a **dense** byte sequence starting at offset 1.  Every record
+starts with `0xd5`; the next byte is a mask, then an idcode of width selected
+by `mask&0x30` (0→u8, 0x10→u16, 0x20→u32, 0x30→prev+1).  The high mask bits
+encode the member-local index: `0xc0` increments, `0x40` int16, `0x80`
+int32, `0x00` uint8.  Field descriptors turn that index into member name,
+array brackets, lbit/rbit and type.  The block must walk exactly to its end.
+
+### MDF sparse records — FSDB 5.6+ (`mdf_vars.cpp`)
+
+5.6 blocks contain non-d5 property records, so records are found by scanning
+`0xd5` positions.  After accepting a record the scanner jumps over its id
+bytes (they may themselves contain `0xd5`); candidates with idcode 0 are
+false hits.  A scope owns every record whose offset is in
+`[var_start, next_var_start)`.  In 5.6 this is done per var block.  If a
+record near a block end has its id bytes drop into the next block, the next
+block's bytes are appended for the scan and only starts inside the original
+block are retained.
+
+From FSDB 6.0, `var_start = block_index<<16 | offset` are offsets into one
+**concatenated** var stream.  OpenFSDB concatenates all variable blocks
+(choosing for each the decompression candidate with the most d5 records),
+scans once, adds the cumulative previous block lengths to each scope offset,
+and assigns records globally.  `test3.fsdb` then gives 123,621 d5 vars plus
+two classic `0xd8` attribute vars from its 47-byte final block to reach the
+oracle count 123,623.  Those two records are a C-string name, a flag byte,
+and (for the first) a u16 id; their fields are `type=7,lbit=63,rbit=0`.
+The small decoder for this final classic block is in `decode_mdf60_global`.
+
+### XA 5.0 postorder sections (`xa5_vars.cpp`)
+
+For 5.0, file_type1, the var block is a flat list of 0xff-terminated classic
+sections, one per scope, ordered by **postorder** traversal of the scope
+tree.  Scope records in the tree are preorder; OpenFSDB rebuilds the tree
+from path prefixes, computes postorder, and maps section k to scope k.
+Parent scopes whose tree var_start is zero still own a section.  `487`
+variables belong to non-zero scan starts; the postorder pass recovers all
+495.  Top-level root-scope variables have a bare name as their public path,
+matching the oracle.  The block is accepted only when every section is
+valid and their count/sum match the declared counts (235 scopes/495 vars).
+
+## Value changes (`value_reader.cpp`)
+
+This path targets the "new"/NavDB layout verified on 5.1/5.3/6.1 digital and
+mixed files and on 5.8 type1 analog data:
+
+1. `H+0x78` is an XList offset: u32 uncompressed total, followed by length-
+   prefixed zlib/LZO chunks.  The table has `0xfe`, u32 count, byte element
+   size (4/8), then a 2-bit-per-value control stream to read delta XTags.
+2. Value blocks are not at a fixed offset: all `(u64 off,u32 len)` pairs in
+   the file are tested for successful decompression, excluding the already
+   known tree/var blocks.  In the sampled files there is exactly one
+   VC-chain block after N value-block entries.
+3. The descriptor chain is found by trying every byte/seq mode candidate and
+   requiring all per-variable descriptors to consume the chain exactly.
+   A descriptor is either `wvc` (inline stream) or a reference to
+   `(block_index, block_offset)` in a value block.
+4. `ValueStreamDecoder` handles the observed stream codes: 0 (byte
+   integer), 4 (raw bits), 10 (CD_BUS mask words), 11 (AB_MEM bit planes),
+   6 (VHDL_CBUS nibbles), 5/0x18 (AB_BUS pair words).  The normalized output
+   is one byte per signal bit; `2/3` encode unknown bits with value 1/0.
+   Sequence numbers are optional (consecutive descriptors); both modes are
+   tried.
+
+If no descriptor start can decode all blocks, `value_changes()` throws
+`Error("could not locate VC-chain descriptor start ...")`; it does not emit
+partial guessed values.
+
+## Maintainer tips
+
+* The oracle is a test-time tool only and lives outside this repository.
+  Never add a dependency on Synopsys headers/libraries to the library.
+* Every decompression candidate is untrusted input.  Validate by parsing;
+  do not add heuristics that accept a block based on a magic byte alone
+  unless it is clearly marked best-effort (the 5.8 block locator is such a
+  case and its tree parser is still incomplete).
+* Keep public paths stable: existing verification hashes and downstream
+  JSONL consumers depend on the field names and order in `fsdbdump`.
+* `--values` is intentionally parser-layout specific; do not silently return
+  an empty map for an unsupported layout.

@@ -1,0 +1,106 @@
+# Verification record
+
+Environment: Linux x86-64, Verdi V-2023.12-SP2, CMake release build, no
+link-time or run-time dependency on `libnffr.so` / `libnsys.so`.
+The FsdbReader oracle used during reverse engineering is test-only and is not
+part of this repository.
+
+## Regression after the refactor
+
+Before refactoring, the original `fsdbdump` output was hashed for 16
+metadata/value invocations.  After the split into `libopenfsdb` + CLI, every
+one of those SHA-256 digests matches byte for byte.  The HSPICE 5.8 analog
+sample is covered separately below (its pre-refactor binary had a transient
+5.8-tree parse regression; the refactored build restored the earlier
+validated oracle-exact result).
+
+`tests/expected_hashes.tsv` is the full manifest.  With the licensed samples
+available:
+
+```bash
+python3 tests/verify_known_samples.py --fsdbdump build/fsdbdump
+# set VERDI_HOME, VCS_HOME, FSDB_WORK, ANALOG_FSDB first
+```
+
+The script compares stdout SHA-256 (stderr excluded) with the manifest,
+skips absent files, and exits non-zero on any mismatch.
+
+## Exact metadata comparisons
+
+Counts are asserted exactly; metadata fields were compared against oracle
+JSONL for every variable unless noted otherwise.
+
+| sample | version | trees | scopes | vars | unique ids | compared fields |
+|---|---:|---:|---:|---:|---:|---|
+| `test1.fsdb` | 6.1 | 1 | 2 | 6 | 6 | idcode,name,path,lbit,rbit,dtid,type |
+| `rtl.fsdb` | 5.3 | 70 | 158 | 17,839 | 392 | all distinct oracle tuples covered |
+| `gate.fsdb` | 5.1 | — | — | 2,898 | 1,294 | metadata exact |
+| `behav.fsdb` | 5.1 | — | — | 82 | — | metadata exact |
+| `mixed.fsdb` | 5.1, type 7 | 1 | 22 | 240 | 214 | exact |
+| `analog.fsdb` (HSPICE) | 5.8, type 1 | 1 | 0 | 6 | 6 | metadata exact |
+| `xa.fsdb` (XA) | 5.0, type 1 | 1 | 235 | 495 | 495 | idcode,name,path,lbit,rbit,type,dtid exact; extra==bpb |
+| `ace_latency_throughput.fsdb` | 5.4 | 1 | 726 | 19,253 | 12,801 | idcode,name,path,lbit,rbit,dtid,type exact |
+| `cpu.fsdb` | 5.6 | 2 | 89 | 1,123 | 899 | idcode,name,path,lbit,rbit,type,dir exact |
+| `soc_ip_boundary.fsdb` | 6.0, type 7 | 1 | 75 | 36 | 36 | exact |
+| `test3.fsdb` | 6.0 | 2 | 24,850 | 123,623 | 27,788 | idcode,name,path,lbit,rbit,type,dir,dtid exact |
+
+Representative `--stats` lines from the refactored binary:
+
+```text
+file=/.../ace_latency_throughput.fsdb version=5.4 file_type=0 trees=1 scopes=726 var_records=19253 unique_ids=12801
+file=/.../cpu.fsdb version=5.6 file_type=0 trees=2 scopes=89 var_records=1123 unique_ids=899
+file=/.../soc_ip_boundary.fsdb version=6.0 file_type=7 trees=1 scopes=75 var_records=36 unique_ids=36
+file=/.../test3.fsdb version=6.0 file_type=0 trees=2 scopes=24850 var_records=123623 unique_ids=27788
+file=/.../xa.fsdb version=5.0 file_type=1 trees=1 scopes=235 var_records=495 unique_ids=495
+```
+
+For `test3.fsdb`, the final two variables (`$internal_attribute.fs_inject_time[63:0]`
+id27787 and `last_strobe_time[63:0]` id27788) come from the classic `0xd8`
+tail block; all other variables are recovered by the 6.0 concatenated d5
+stream.
+
+For `xa.fsdb`, all 495 variables were recovered by mapping the 235
+0xff-terminated sections in scope postorder.  The first 179 variables from
+the old var_start-only path are no longer the accepted result; the oracle
+comparison covers the complete 495-variable order.
+
+## Exact value-change comparisons
+
+Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
+the wide layouts, or the documented tuple subset for the digital samples.
+All 17 manifest hashes passed after the refactor.
+
+| sample | oracle events | result |
+|---|---:|---|
+| `test1.fsdb` | 25 | 25/25 exact |
+| `rtl.fsdb` | 7,998 | 7,998/7,998 exact |
+| `analog.fsdb` (5.8 type1) | 690 | 690/690 exact, including float32 `bpb=2` and `bytes` |
+| `mixed.fsdb` | 16,916 | 16,916/16,916 exact |
+| `gate.fsdb` | 50,788 | 50,788/50,788 exact |
+| `behav.fsdb` | 1,831 | 1,831/1,831 exact |
+
+The value reader handles XList delta tables, VC-chain descriptors, BC1
+(pattern 0), BCN (pattern 4), CD_BUS (pattern 10), AB_MEM (pattern 11),
+AB_BUS (pattern 5/0x18) and VHDL_CBUS (pattern 6) streams.  It was not
+validated against an oracle for 5.4/5.6/6.0 MDF layouts.
+
+## Other checks
+
+* After the main refactor, the old vs new CLI outputs had identical SHA-256
+  for the 16 pre-refactor baseline invocations.  The refactored binary and
+  source were built from the clean checkout with CMake and `-Wall -Wextra
+  -Wpedantic` (no warnings).
+* An `openfsdb_smoke` CTest verifies that invalid input is rejected by
+  `File::from_bytes` and that a missing path throws `openfsdb::Error`.
+* The original evidence files (`MDF_5_4_NOTES.md`,
+  `FSDB_VALUE_CHANGE_FINDINGS.md`, oracle JSONL captures) remain in the
+  workspace outside this repository; they are not needed to build or use
+  OpenFSDB.
+
+## Known gaps (not claimed as verified)
+
+* 5.8 digital MDF scope tree/event scope records (`novas.fsdb`); block
+  discovery is implemented as best effort, tree parsing throws.
+* Value-change decoding for 5.4/5.6/6.0 MDF layouts.
+* Unknown writer versions and non-Verilog variable records outside the
+  tested matrix.
