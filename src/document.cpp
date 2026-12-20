@@ -90,6 +90,40 @@ bool decompresses_at(const std::vector<uint8_t> &data, uint64_t offset, uint32_t
     return !decompressor().candidates(compressed).empty();
 }
 
+// FSDB 4.3 has no usable header layout table in this parser.  Recover its
+// (tree,var) block pairs by scanning for the same 32-byte layout record
+// shape that newer files store in a header array.  Verified on the two
+// bundled 4.3 samples (sample.fsdb and fulldump.fsdb).
+void load_layout_legacy43(Document &doc) {
+    std::set<std::pair<uint64_t, uint32_t>> seen_trees;
+    for (size_t st = 0; st + 41 <= doc.data.size(); ++st) {
+        Block tree;
+        tree.offset = load_u64(doc.data, st + 9);
+        tree.length = load_u32(doc.data, st + 17);
+        Block var;
+        var.offset = load_u64(doc.data, st + 25);
+        var.length = load_u32(doc.data, st + 33);
+        if (!(tree.offset < doc.data.size() && var.offset < doc.data.size() && tree.length &&
+              var.length && tree.length <= doc.data.size() - tree.offset &&
+              var.length <= doc.data.size() - var.offset))
+            continue;
+        if (!seen_trees.insert({tree.offset, tree.length}).second)
+            continue;
+        if (!first_valid_tree(doc, tree, nullptr, false)) {
+            seen_trees.erase({tree.offset, tree.length});
+            continue;
+        }
+        if (!decompresses_at(doc.data, var.offset, var.length))
+            continue;
+        doc.tree_blocks.push_back(tree);
+        doc.var_blocks.push_back(var);
+    }
+    doc.info.declared_tree_blocks = static_cast<uint32_t>(doc.tree_blocks.size());
+    doc.info.declared_var_blocks = static_cast<uint32_t>(doc.var_blocks.size());
+    if (doc.tree_blocks.empty())
+        throw Error("could not locate legacy FSDB 4.3 block layout");
+}
+
 void load_layout_standard(Document &doc, size_t c0, size_t prefix) {
     size_t p = c0;
     for (uint32_t i = 0; i < doc.info.declared_tree_blocks; ++i) {
@@ -221,9 +255,25 @@ void load_layout_mdf(Document &doc, size_t c0, size_t c1) {
 }
 
 void parse_header(Document &doc) {
-    require(doc.data.size() > 0x1000, "file too small");
+    require(doc.data.size() > 0x100, "file too small");
     require(load_u32(doc.data, 4) == 0x48d93e1c, "bad FSDB magic");
     require(load_u32(doc.data, 8) == 0x01020304, "unsupported endianness");
+
+    if (doc.data.size() > 0x100 && doc.data[0x3c] == 0 && doc.data[0x42] == 4 &&
+        doc.data[0x43] == 3) {
+        doc.info.file_type = static_cast<uint16_t>(load_u32(doc.data, 0x40));
+        doc.info.major = doc.data[0x42];
+        doc.info.minor = doc.data[0x43];
+        doc.info.version = "4.3";
+        doc.info.scope_separator = cstr_at(doc.data, 0x48, 4);
+        doc.info.scale = cstr_at(doc.data, 0x4c, 20);
+        doc.info.simulation_date = cstr_at(doc.data, 0x60, 32);
+        doc.info.simulator_version = cstr_at(doc.data, 0x80, 64);
+        doc.info.max_idcode = 0xffffffffu;
+        doc.legacy_43_layout = true;
+        load_layout_legacy43(doc);
+        return;
+    }
 
     doc.header_size_units = doc.data[0x3c];
     const size_t header_size = static_cast<size_t>(doc.header_size_units) << 8;
@@ -434,6 +484,13 @@ void parse_metadata_impl(Document &doc) {
     decode_mdf_variables(doc);
     if (doc.info.major == 5 && doc.info.minor == 0 && doc.info.file_type == 1)
         decode_xa5_variables(doc);
+    if (doc.legacy_43_layout) {
+        uint32_t max_id = 0;
+        for (const Variable &var : doc.variables)
+            max_id = std::max<uint32_t>(max_id, static_cast<uint32_t>(var.idcode));
+        doc.info.max_idcode = max_id;
+        doc.info.declared_var_records = static_cast<uint32_t>(doc.variables.size());
+    }
 }
 
 std::vector<uint8_t> read_file_bytes(const std::string &path) {

@@ -327,7 +327,7 @@ Structural types and vector records are preserved in
 `FieldTypeTable::arrays` with their original kind.
 
 
-## Legacy FSDB 2.3/4.2/4.3 files (not implemented)
+## Legacy FSDB 2.3/4.2/4.3 files (4.3 implemented, 4.2/2.3 not)
 
 Seven bundled files that still fail are valid older FSDB generations, not
 corrupt input: the FsdbReader oracle returns file_info for all of them.
@@ -338,15 +338,23 @@ corrupt input: the FsdbReader oracle returns file_info for all of them.
   `01 02 03 04`; integer fields look big-endian.  Oracle reports version
   "4.2", file_type=0.
 * Version 4.3 little-endian files (`sample.fsdb` 3,957 bytes, `fulldump.fsdb`
-  23,300 bytes): magic/endianness pass, but `data[0x3c] == 0` makes the
-  5.x header-size check fail.  The u32 at 0x3c is `0x00010100`.  Patching
-  byte 0x3c to 1 (header size 256) advances past that check but c0/c1 at
-  H=256 are invalid, so the legacy block-layout table is elsewhere/different.
+  23,300 bytes): magic/endianness pass, but `data[0x3c] == 0` means there is
+  no 5.x header-size/layout table.  Implemented: after reading the same
+  fixed version/string fields at 0x40.., scan all byte offsets for the
+  standard 32-byte layout pair record.  Validate tree candidates with
+  `parse_tree_block` (tree is at `st+9+/+17`), require var at `st+25/33` to
+  decompress; accept unique pairs.  Found layout records:
+  sample st=3799 tree=(3716,26) var=(3742,18);
+  fulldump st=20664 tree=(3716,221) var=(3937,3302).
+  Both yield exact oracle metadata (sample 1 scope/1 var; fulldump
+  13 scopes/577 vars/503 ids).  After metadata, legacy 4.3 sets
+  max_idcode and declared_var_records from the parsed result because the
+  legacy header does not expose them at the 5.x offsets.
 * Version 2.3 `ahb32.bus.fsdb`: oracle reports version "2.3",
   file_type=0; header magic differs (`fc 3d d9 48` bytes at offset 4).
 
-No legacy layout parser is implemented; supporting these would require
-separate header/block-table discovery and possibly big-endian readers.
+4.3 block-layout discovery is implemented (see above).  4.2 and 2.3 still
+need their own header/byte-order reversal; they are not treated as corrupt.
 
 Round-13 probes (all rejected, recorded so the next attempt does not repeat
 them):

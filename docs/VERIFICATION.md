@@ -43,6 +43,8 @@ JSONL for every variable unless noted otherwise.
 | `nCompare/Gold/pat101.fsdb` | 5.0 | 1 | 9 | 127 | 83 | idcode,name,path,lbit,rbit,dtid,type,scope names,var_start exact (candidate-scoring fix) |
 | `nCompare/Gold/pat102.fsdb` | 5.0 | 1 | 9 | 127 | 83 | same, exact (candidate-scoring fix) |
 | `PLI_memory/eg.fsdb` | 5.1, type 7 | 1 | 2 | 24 | 24 | idcode,name,path,lbit,rbit,dtid,type,scope names,var_start exact (candidate-scoring fix; was 13/24) |
+| ModelSim `sample.fsdb` | 4.3, type 7 | 1 | 1 | 1 | 1 | idcode,name,path,lbit,rbit,dtid,type,dir,bpb exact vs oracle |
+| `Communicate_Novas/fulldump.fsdb` | 4.3 | 1 | 13 | 577 | 503 | idcode,name,path,lbit,rbit,dtid,type,dir,bpb exact vs oracle |
 | `ace_latency_throughput.fsdb` | 5.4 | 1 | 726 | 19,253 | 12,801 | idcode,name,path,lbit,rbit,dtid,type exact |
 | `cpu.fsdb` | 5.6 | 2 | 89 | 1,123 | 899 | idcode,name,path,lbit,rbit,type,dir exact |
 | `soc_ip_boundary.fsdb` | 6.0, type 7 | 1 | 75 | 36 | 36 | exact |
@@ -105,7 +107,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 28 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree and 5.4 fsdbw event-variable support.
+All 30 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree, 5.4 fsdbw and legacy 4.3 layout recovery.
 
 | sample | oracle events | result |
 |---|---:|---|
@@ -162,6 +164,19 @@ are seq=0 (same as test1), so this is not sufficient for a safe rule.
   workspace outside this repository; they are not needed to build or use
   OpenFSDB.
 
+## Legacy FSDB 4.3 support (new)
+
+Two bundled 4.3 files now parse exactly: ModelSim `sample.fsdb` (1 scope,
+1 var) and `Communicate_Novas/fulldump.fsdb` (13 scopes, 577 vars, 503
+unique ids).  Version 4.3 has header-size zero at 0x3c and no usable c0/c1
+layout table.  The parser now scans for the same 32-byte (tree,var) block
+pair record shape, validates the tree candidate by decompression, and
+accepts only blocks whose var block also decompresses.  The found layout is
+`tree=(3716,26), var=(3742,18)` for sample and
+`tree=(3716,221), var=(3937,3302)` for fulldump.  All compared oracle
+fields (idcode,name,path,lbit,rbit,dtid,type,dir,bpb) match for both files.
+4.2 and 2.3 remain unsupported.
+
 ## Known gaps (not claimed as verified)
 
 * Value-change decoding for 5.4/5.6/6.0 MDF layouts (including 5.8 digital).
@@ -187,15 +202,10 @@ are seq=0 (same as test1), so this is not sufficient for a safe rule.
   aliased id 214.  Both are recorded, so this file is not a full-exact
   manifest entry.  The file header reports 4,644 declared records, so the
   CLI still prints its partial-coverage note for 4,349.
-* Seven remaining failed files are not malformed: the FsdbReader oracle
-  opens all of them.  They are older FSDB generations: four version 4.2
-  nCompare files (`RTL/pat101`, `Gate/pat101`, `Gate/ori`,
-  `RTL/verilog`), two version 4.3 files (ModelSim `sample.fsdb` and
-  `fulldump.fsdb`), and one version 2.3 file (`ahb32.bus.fsdb`).  The 4.2
-  files store magic/version in a swapped byte order (`48 d9 3e 1c` /
-  `01 02 03 04`); the little-endian 4.3 files pass the magic but have
-  header-size byte 0 at 0x3c (the word there is `00 01 01 00`), and the
-  parser only handles the 5.x/6.x header-layout variants.  Supporting these
-  legacy layouts is a separate coverage opportunity.
+* Five remaining failed files are not malformed: the FsdbReader oracle opens
+  all of them.  They are four version 4.2 nCompare files (`RTL/pat101`,
+  `Gate/pat101`, `Gate/ori`, `RTL/verilog`) and one version 2.3 file
+  (`ahb32.bus.fsdb`).  The 4.2 files use a byte-swapped magic/layout; 2.3
+  has a different magic.  These legacy layouts remain unsupported.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.

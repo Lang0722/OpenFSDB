@@ -152,10 +152,10 @@ it throws rather than silently returning made-up metadata.
 * **Value-change decoding for 5.4/5.6/6.0 MDF layouts** is not verified.
   The NavDB path that is implemented was validated on 5.1/5.3/5.8-type1/6.1
   digital and mixed files.
-* Legacy FSDB 2.3/4.2/4.3 files are recognized by FsdbReader but use older
-  header/byte-order layouts (seven bundled files: nCompare 4.2 samples,
-  ModelSim `sample.fsdb`, `fulldump.fsdb`, `ahb32.bus.fsdb`).  Current
-  parsing focuses on 5.0+ and reports a magic/header error for them.
+* Legacy FSDB 4.3 is now supported: ModelSim `sample.fsdb` and
+  `fulldump.fsdb` are exact in the manifest.  Legacy 2.3/4.2 still use
+  unsupported magic/byte-order/layout variants (four nCompare 4.2 files and
+  `ahb32.bus.fsdb`).
 * Older/non-Verilog variable containers outside the tested matrix, and
   files produced by unknown writer versions, may stop with an unsupported
   token error.  The CLI's `note:` reports partial metadata coverage.

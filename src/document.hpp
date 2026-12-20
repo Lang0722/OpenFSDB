@@ -24,6 +24,7 @@ struct Document {
     bool field_types_loaded = false;
     bool fsdb58_event_tree = false;
     bool event_variable_stream = false;
+    bool legacy_43_layout = false;
     uint64_t root_var_start = 0;
 
     std::vector<Block> tree_blocks;
