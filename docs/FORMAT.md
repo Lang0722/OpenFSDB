@@ -386,6 +386,30 @@ block_idx/off fields are encoded on disk.  That chain (not one descriptor)
 defines the full value stream for a6.0 variable.
 
 
+### Round-28: node chain comes from ffrFlexVCContainer
+
+Decompiled `ffrRealObject::GetUnloadedDumpedNode` (0x49e22c), called by
+LoadSignalLOD_InsertMinHeap.  In the 6.0 branch (`*(int*)(ffrData+0x1028)!=0`)
+it walks nodes with:
+
+* `ffrFlexVCContainer::NodeGetType(node)` (skips loads / types4,5)
+* `ffrFlexVCContainer::VCCIsVCChunkLoaded(node)`
+* `ffrFlexVCContainer::NodeGetNext(node)`
+
+For type0xc it follows a sub-structure at `node+0x20`:
+`+0x34` count, `+0x38` pointer to an array of 0x28-byte subnodes,
+`+0x24` blk_idx, `+0x48` session_idx, `+0x40` selected subnode.  It loops
+over subnodes until `VCCIsVCChunkLoaded` is false, then stores
+`NavDBGetBlkIdx(subnode)` and `NavDBGetSessionIdx(subnode)` into the
+container.  This is exactly where the block21/offset14656 chunk is selected.
+If no subnode is unloaded it calls `ffrDisk::ResolveShuffledNode(this,
+ffrVar, node)` and retries.
+
+So the next target is the ffrFlexVCContainer node/subnode chain encoding on
+disk (fields: type, NodeGetNext, 0x28-byte subnode blk_idx/session) rather
+than the maxStart descriptor.  A 6.0 var value stream is the ordered sequence
+of these VCC container subnodes across several value blocks.
+
 ## Maintainer tips
 
 * The oracle is a test-time tool only and lives outside this repository.

@@ -203,6 +203,13 @@ RemoveMinElem, so block0->block21->block21 are separate nodes.  The next
 target is LoadSignalLOD_InsertMinHeap / the per-variable VCC node chain that
 enumerates them and their on-disk encoding.
 
+Round-28: GetUnloadedDumpedNode decomp shows it walks
+ffrFlexVCContainer nodes via NodeGetType/VCCIsVCChunkLoaded/NodeGetNext.  Type
+0xc has a container at node+0x20: count+0x34, 0x28-byte subnode array+0x38,
+blk_idx+0x24, session+0x48, selected subnode+0x40; it picks first
+VCCIsVCChunkLoaded==false subnode after NavDBGetBlkIdx/NavDBGetSessionIdx.
+That selects block21/off14656.  Need decode this container/subnode chain next.
+
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates
