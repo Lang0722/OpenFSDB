@@ -67,7 +67,7 @@ against the JSON FsdbReader oracle (all public fields plus dir/bpb).  The
 full 1,410-variable oracle list is now emitted in order.  `idcode`, `name`,
 `path`, `lbit`, `rbit`, `type`, `dir` and `bpb` match all 1,410 variables;
 97 enum-typed variables still carry `dtid=0` instead of oracle dtids
-512..521, so it is not listed as a full metadata-exact hash.  Reaching this
+512..533, so it is not listed as a full metadata-exact hash.  Reaching this
 required three missing MDF expansion rules: arrays of structs, unpacked
 primitive-element arrays (both with kind-0x10 dimension order), and the
 6.0 block-1 `0x3e` (type 62) assertion-variable stream.
@@ -154,7 +154,7 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
   variable `type` is the raw 0x26 event-variable token.
 * `riscv.fsdb` (6.0): the oracle's 155 scopes and 1,410 variables are all
   present in order and match all compared fields except `dtid` for 97 enum
-  variables (0 instead of 512..521).  The file header still reports 1,467
+  variables (0 instead of 512..533).  The file header still reports 1,467
   declared records, so `--stats` prints its partial-coverage note.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.

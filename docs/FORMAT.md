@@ -268,5 +268,8 @@ path `$trans_root.stream1` and total 5 exact variables against
   classic variable header (`name`, bit flags, idcode, extra byte) followed
   by six reserved bytes.  On riscv this yields the final 36 variables;
   idcode/name/path/lbit/rbit/type/dir/bpb match oracle, `dtid=0`.
-* Remaining riscv gap: 97 enum variables have oracle dtid 512..521 while
-  this decoder stores 0.  All other oracle fields match.
+* Remaining riscv gap: 97 enum variables have oracle dtid 512..533 while
+  this decoder stores 0.  All other oracle fields match.  A naive
+  `512 + sorted_enum_rank` mapping fits riscv exactly but gives cpu.fsdb's
+  six enums 512..517 instead of its oracle 515..520, so dtid assignment
+  depends on more than the field-block enum order and was left unresolved.
