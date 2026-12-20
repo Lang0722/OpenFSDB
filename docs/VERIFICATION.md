@@ -69,7 +69,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 17 manifest hashes passed after the refactor.
+All 18 manifest hashes passed after the refactor.
 
 | sample | oracle events | result |
 |---|---:|---|
