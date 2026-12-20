@@ -693,7 +693,8 @@ them):
   encoding.
 * Verified alias derivations: id7=bytes[20:30] slice of entry197's32-byte
   vector then collapse equal adjacent values; id39=bit-plane15 of entry198's
-  20-byte vector then collapse; id14=id24 bytes + '0000'.  These3 are not yet
-  implemented in the generic reader; default guard refuses 6.0 type7 until
-  that is finished.
+  20-byte vector then collapse; id14=id24 bytes + '0000'.  These3 are now
+  implemented for this6.0 layout; the fail-closed guard was removed and the
+  full `soc_ip_boundary` output (2,054,836 events,36 ids) is oracle-exact
+  (manifest `socip_val`).  The earlier fail-closed notes above are historical.
 
