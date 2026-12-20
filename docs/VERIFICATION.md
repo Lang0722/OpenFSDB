@@ -430,3 +430,14 @@ confirmed whether this path is called during normal metadata/value load (or
 under another entry point).  Next target: trace callers/conditions of
 GetAliasedIdcode or read the dealias offset when fully loading.
 
+## Round-38 correction: riscv GetAliasedIdcode is identity for all ids
+
+GDB Python FinishBreakpoint logged `VarManager::GetAliasedIdcode` during
+riscv metadata loading (1467 calls, every var): the return in RAX equals the
+argument for all1467 (zero changed mappings).  So the `ffrDisk::ReadDealiasList`
+/ VarManager alias subsystem does NOT explain the449 zero-maxStart riscv ids
+which have exact value sequences equal to decoded ids.  That previous
+hypothesis is withdrawn.  The dealias table appears irrelevant for this file
+(or not the mapping source).  The source of the449 copies and195 non-copy
+views remains to be traced; do not use the dealias table for them.
+

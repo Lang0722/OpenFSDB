@@ -723,3 +723,10 @@ was not hit in riscv --limit0 or --events --limit1, so whether this path is
 used for the449 exact alias ids is unconfirmed. The195 non-copy ids are
 possibly bit/element aliases.
 
+### Round-38 dealias negative
+
+GDB FinishBreakpoint over VarManager::GetAliasedIdcode for riscv metadata:
+1467 calls, arg==RAX return for every call (0 remapped ids).  So the
+dealias-table path is not the source of the449 exact-copy zero-maxStart ids;
+that hypothesis is rejected.
+
