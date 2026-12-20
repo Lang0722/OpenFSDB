@@ -191,7 +191,10 @@ block eof` for sample/fulldump, `empty XList delta table` for ahb32).
 `close=0` is used for legacy layouts because header_size_units is 0, and
 the 5.x XList pointer at close+0x78 is not an XList offset in these files
 (it is 10 for 4.3, overlapping the simulator-version string, and 0 for
-2.3).  Legacy value format is not implemented.
+2.3).  Legacy value format is not implemented.  Brute-scanning all u32/u64 file offsets for an
+XList pointer (decompressed 0xfe-led chunks with total match) found zero
+candidates in sample, fulldump and ahb32, so the legacy XList encoding itself
+differs; moving the pointer is not enough.
 
 **Known false-positive (discovered on 6.0 `soc_ip_boundary.fsdb`):** the
 chain scanner can find several internally consistent starts whose per-id

@@ -134,7 +134,10 @@ parsed legacy samples gives: `sample.fsdb` -> XList block eof;
 table.  Their header has no usable 5.x header-size, so the current value
 reader's `close=H=0`, `xoff=load_u64(close+0x78)` reads 10 or 0 (the 4.3
 bytes at 0x78 are actually part of the simulator-version string) rather than
-an XList offset.  Values remain metadata-only coverage.
+an XList offset.  Values remain metadata-only coverage.  A brute scan of every u32 and u64 offset in all three files for a pointer
+  whose decompressed blocks yield a 0xfe-led XList of matching total also
+  produced zero candidates.  The legacy XList encoding/layout is a separate
+  format, not just a moved pointer.
 
 **New false-positive warning (6.0):** `soc_ip_boundary.fsdb --values`
 currently exits 0 and emits 468 events for its 36 ids, but the FsdbReader
