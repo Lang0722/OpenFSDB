@@ -172,6 +172,17 @@ the current ValueStreamDecoder fails on block0's first byte 0x06
 6.0 block stream encoding still needs reversal.  Experimental code was
 reverted; fail-closed guard stays.
 
+Round-24 correction: block0's true decompressed candidate is the 65536-byte
+second candidate (byte-identical to runtime BC1 scan buffer by md5), not the
+455-byte first candidate.  GDB trapped original id1 BC1_ReadVCOnDemand4FFR
+(thunk to BC1_COMM_ReadVCOnDemand).  Our ValueStreamDecoder still fails:
+with seq0 at stream p=32 (code0x60) delta_for yields idx3238005128 > xlist178;
+seq1 also fails.  Per-descriptor seq retry did not fix block0 (score1/3:
+id3 passes, id1 fails, id4 fails).  Decompiled BC1_COMM shows the XTag delta
+is produced by an indirect callback (ffrDisk+0x13d8) writing two32-bit words,
+while our decoder has only a one-value delta_for.  That callback's6.0
+encoding is the next reverse target.
+
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates

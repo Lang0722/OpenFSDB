@@ -304,6 +304,35 @@ fail-closed guard remains.  Next target: reverse block0's actual BCN
 stream for 6.0 (the GDB breakpoint on VHDL_CBUS read was not hit in the
 limited trace; further dispatch tracing is needed).
 
+### Round-24: actual block0 candidate and BC1 dispatch
+
+The runtime BC1 entry for id1 was trapped with its `ffrScanBuf*`.
+Its buffer base (`+0x50`) held 65536 bytes whose md5 exactly equals the
+**second** block0 candidate (candidate index1, size65536) from the extras
+scanner; the 455-byte candidate0 is a false decompression.  So id1 selects
+block0 candidate1, and the first stream byte at offset0 is 0x00 (= BC1
+pattern); the cursor at BC1 entry points to 0x41 (byte1), perfectly matching
+`BC1_COMM_ReadVCOnDemand` after top-level dispatch consumed the 0x00 code.
+
+Detail: original top-level dispatch case0 calls
+`BC1_ReadVCOnDemand4FFR` (a thunk to `BC1_COMM_ReadVCOnDemand`), confirmed by
+GDB breakpoint with ffrVar id1.  Decompiled BC1_COMM consumes the value nibble
+from `c&0xf`, then calls an indirect XTag-delta decoder (function pointer at
+ffrDisk+0x13d8) that writes two 32-bit words (local_58/local_54), and only if
+`param_6==1` reads a sequence field from c&0xc0.  Our `ValueStreamDecoder`
+collapsed this to one `delta_for(c)` table lookup.
+
+Applying maxStart descriptors with **per-descriptor** seq-mode retry (trying
+seq0/seq1 independently) still gives block0 score only 1/3: correct candidate1
+decodes id3 (width32) but id1 fails at stream offset p=32 with code=0x60:
+our delta decoder sees bits=32, idx=3238005128 >= xlist size178.  seq0/seq1
+for id1 both fail (`implausible value bit count` / `delta XTag index outside
+XList table`).  Thus the 6.0 issue is not only a global/per-variable seq flag:
+the XTag delta encoding itself (two-word XTag period result from the indirect
+callback) differs from our old `delta_for` simplification.  Code was reverted
+again to the fail-closed HEAD; next target is identifying/decoding that
+ffrDisk+0x13d8 callback for6.0.
+
 
 ## Maintainer tips
 
