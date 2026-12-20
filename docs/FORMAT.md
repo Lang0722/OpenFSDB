@@ -243,6 +243,27 @@ assumption "descriptors == use_ids.size() and consume cc.size()" is therefore
 wrong for this 6.0 file; the real reader needs the per-variable
 maxStartVcChain offset mapping (ffrVar+8) instead of sequential use-id order.
 
+The original lookup function is `ffrDisk::ReadMaxStartVCChainLogUOff2_GetOneEntry`
+(libnffr 0x337e42, decomp `ghidra_maxstart.log`).  It takes a
+`ffrSignalPartition*`, an `ffrVCFile*`, and a variable id/key, and uses
+`*(int *)(ffrVCFile+0x9c)` as the storage mode:
+
+* mode 1: fixed-stride table at `ffrVCFile+0xd8`, stride `*(uint*)(+0xd0)`;
+  entry u64 is shifted left 12 and OR'd with low flags, with optional byte
+  at entry+8 inserted into bits 4..11.
+* mode 2: `ReadOneVCChainEntry2_uncompressed`.
+* mode 3: if bit34 of the key is clear, `ChainBlockReader::RandomRead` by
+  `GetSignalPartationLocalIdcode` then `ReadOneVCChainEntry2`; otherwise
+  `ReadMaxStartSPVCChainLogUOff_GetOneEntry`.
+
+So the per-variable `maxStartVcChain` map is a separate on-disk table (three
+storage modes), not derived directly from descriptor order.  Implementing
+this lookup for the file's `ffrVCFile` is the next required step.  A GDB
+breakpoint on `ReadMaxStartVCChainLogUOff2_GetOneEntry` did not hit during
+`fsdb_oracle --events --limit1`, so which mode `soc_ip_boundary` uses (and
+whether the preload path calls the function under a different symbol) is
+still to be confirmed.
+
 
 ## Maintainer tips
 
