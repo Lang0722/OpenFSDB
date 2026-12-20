@@ -213,6 +213,12 @@ ffrFlexVCContainer nodes via NodeGetType/VCCIsVCChunkLoaded/NodeGetNext.  Type
 blk_idx+0x24, session+0x48, selected subnode+0x40; it picks first
 VCCIsVCChunkLoaded==false subnode after NavDBGetBlkIdx/NavDBGetSessionIdx.
 That selects block21/off14656.  Need decode this container/subnode chain next.
+Round-30: GDB at ReadVCOnDemand id1 shows the node at *(void**)rdx
+mirrors descriptor fields and its +0x20 points to an array at0x...f2a0.
+Within that array p+0x60 qword has high dword21 (block_idx) and p+0x70 is
+0x3940=14656 (block_off) - exactly the SetBlk values.  So the multi-block
+chain is stored as an array of ffrVCCTNRNodeUnion subnodes in the type0xc
+container.  Need map the0x28-byte fields via NavDBGetBlkIdx/Off getters.
 
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
