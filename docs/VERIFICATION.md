@@ -328,3 +328,44 @@ All 51 distinct bundled FSDB samples now parse `--stats`.
   CLI still prints its partial-coverage note for 4,349.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.
+
+## Round-33 6.0 value-stream breakthrough
+
+The earlier "6.0 value-stream unsolved" notes are superseded by evidence below.
+`src/value_reader.cpp` now:
+
+* locates the 199-entry maxStart descriptor table and maps each public id to
+  its descriptor offset;
+* implements the `__ReadBC1WithClkPattern` repeat branch for BC1 code0:
+  `c&0xc0==0x40` reads a repeat count (u8/u16/u32) and repeats the previous
+  two values, advancing by the alternating previous/last tick gap; the running
+  clock tick is updated after expansion;
+* concatenates all value blocks (largest decompression candidate per block)
+  so a descriptor can continue into the next block exactly like
+  ReadOneByte: at block end it increments block index and reloads the next
+  block at offset0;
+* re-tries seq on/off per descriptor if the primary mode fails.
+
+With `FSDB_ALLOW_UNVERIFIED=1` (default guard still refuses 6.0 type7),
+`soc_ip_boundary.fsdb --values` now emits **2,054,771** events (oracle
+2,054,836; missing ids 7,14,39 with maxStart=0).  All other **33 ids are
+field-for-field oracle exact** (idcode,tick,seq,width,bpb,type,vc_dt,bytes),
+including the clock-expanded id1: initial13 values + repeat count624716 =
+624729.  Existing 36 manifest hashes still pass.
+
+The three zero-maxStart ids were verified to be derived/aliased:
+
+* id7: maxStart entry197 (offset2099, block85/off16121) decodes to a 32-byte
+  vector (38 raw events); slice bytes[20:30] (lbit11..rbit2) then collapse
+  consecutive equal values -> oracle id7 exactly,36 events.
+* id39: maxStart entry198 (offset2116, block85/off16359) decodes to a 20-byte
+  vector (93 raw events); selecting bit-plane index15 and collapsing
+  consecutive equal values -> oracle id39 exactly,6 events.
+* id14: oracle id14 equals public id24's value bytes (30 bytes) plus two zero
+  bytes ('0000') for all23 events with identical ticks -> exact.
+
+Thus all 2,054,836 oracle events are accounted for: 2,054,771 decoded directly
+(33 ids exact) plus the three verified derived/aliased ids.  Integrating these
+three alias/derived rules generically and adding a `socip_val` manifest entry
+is the next step; the default CLI still fails closed for 6.0 type7 until then.
+

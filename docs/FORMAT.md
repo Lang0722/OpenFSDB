@@ -673,3 +673,27 @@ them):
   fail `bad layout region`.  This is not a valid decoding.
 * FsdbReader confirms all seven files are valid; these probes were later
   superseded by the 4.2/4.3/2.3 implementations above.
+
+## Round-33 6.0 value-stream implementation notes
+
+* BC1 code0 clock pattern (`__ReadBC1WithClkPattern`): when major>=6 and seq is
+  off, a control byte with high bits0x40 is a repeat count (width from0x30:
+  u8 at0x00 -> nibble/extra byte, u16 at0x10, u32 at0x20), not a delta code.
+  It copies the previous two values alternating (first repeat = value two
+  back) and advances the tick by the alternating previous gap first then last
+  gap.  After expansion the running tick must be set to the final tick.
+* ReadOneByte at scanbuf end increments the scanbuf block index, resets block
+  offset and reloads the next block at offset0.  Value streams therefore span
+  sequentially increasing value blocks.  For major6 we build a flattened
+  buffer from each block's largest decompression candidate and decode with an
+  offset = block_start[idx]+block_off.  This resolves block0 after full65536
+  consumption (e.g. id4 wb_dat_o).
+* maxStart entry0 means special/derived (id7,14,39); nonzero entries are
+  exact per-id descriptors, and per-descriptor seq retry handles mixed seq
+  encoding.
+* Verified alias derivations: id7=bytes[20:30] slice of entry197's32-byte
+  vector then collapse equal adjacent values; id39=bit-plane15 of entry198's
+  20-byte vector then collapse; id14=id24 bytes + '0000'.  These3 are not yet
+  implemented in the generic reader; default guard refuses 6.0 type7 until
+  that is finished.
+

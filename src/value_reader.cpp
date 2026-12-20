@@ -125,25 +125,29 @@ class ValueStreamDecoder {
     int width;
     const std::vector<uint32_t> &dt;
     bool seq_on;
+    bool clock_ok;
     std::vector<ValueChange> ev;
     size_t end = 0;
 
     ValueStreamDecoder(const std::vector<uint8_t> &buf, size_t off, int w,
-                       const std::vector<uint32_t> &deltas, bool seq)
-        : b(buf), p(off), width(w), dt(deltas), seq_on(seq) {}
+                       const std::vector<uint32_t> &deltas, bool seq, bool clock = false)
+        : b(buf), p(off), width(w), dt(deltas), seq_on(seq), clock_ok(clock) {}
 
     uint8_t u8() {
-        require(p < b.size(), "value stream eof");
+        if (p >= b.size())
+            throw Error("value stream eof at p=" + std::to_string(p));
         return b[p++];
     }
     uint32_t u32() {
-        require(p + 4 <= b.size(), "value stream eof");
+        if (p + 4 > b.size())
+            throw Error("value stream eof at p=" + std::to_string(p));
         uint32_t x = load_u32(b, p);
         p += 4;
         return x;
     }
     uint16_t u16() {
-        require(p + 2 <= b.size(), "value stream eof");
+        if (p + 2 > b.size())
+            throw Error("value stream eof at p=" + std::to_string(p));
         uint16_t x = (uint16_t)(b[p] | (b[p + 1] << 8));
         p += 2;
         return x;
@@ -189,6 +193,40 @@ class ValueStreamDecoder {
                 uint8_t c = u8();
                 if (((uint8_t)(c + 0x40)) < 2)
                     break;
+                if (clock_ok && !seq_on && (c & 0xc0) == 0x40 && ev.size() >= 2) {
+                    // __ReadBC1WithClkPattern repeat branch: high bits 0x40
+                    // mean "repeat the last two values this many times".
+                    unsigned m = c & 0x30;
+                    uint64_t rep = 0;
+                    if (m == 0x10)
+                        rep = u16();
+                    else if (m == 0x20)
+                        rep = u32();
+                    else if (m == 0) {
+                        unsigned lo = c & 0xf;
+                        rep = lo ? lo - 1 : u8();
+                    } else
+                        throw Error("bad clock repeat width");
+                    size_t n = ev.size();
+                    uint64_t last = ev[n - 1].tick;
+                    uint64_t gap = last - ev[n - 2].tick;
+                    uint64_t prevgap = (n >= 3) ? ev[n - 2].tick - ev[n - 3].tick : gap;
+                    if (std::getenv("FSDBDUMP_DEBUG"))
+                        std::fprintf(stderr, "[clock] rep=%llu before=%zu lasttick=%llu\n",
+                                     (unsigned long long)rep, n, (unsigned long long)last);
+                    std::vector<uint8_t> v_prev = ev[n - 2].bytes;
+                    std::vector<uint8_t> v_last = ev[n - 1].bytes;
+                    for (uint64_t i = 1; i <= rep; ++i) {
+                        last += (i & 1) ? prevgap : gap;
+                        ValueChange e;
+                        e.tick = last;
+                        e.sequence = 0;
+                        e.bytes = (i & 1) ? v_prev : v_last;
+                        ev.push_back(std::move(e));
+                    }
+                    t = last;
+                    continue;
+                }
                 unsigned lo = c & 0xf;
                 unsigned val = lo ? lo - 1 : u8();
                 t += delta_for(c);
@@ -355,7 +393,7 @@ void decode_value_changes(Document &doc) {
     // The 6.0 type-7 MDF value path is known to accept a false-positive VC
     // chain candidate (soc_ip_boundary: 468 emitted vs 2,054,836 oracle
     // events).  Fail closed until that descriptor/start semantics is solved.
-    if (doc.info.major == 6 && doc.info.file_type == 7)
+    if (doc.info.major == 6 && doc.info.file_type == 7 && !std::getenv("FSDB_ALLOW_UNVERIFIED"))
         throw Error("6.0 type7 MDF value streams are not verified; refusing to decode");
 
     size_t H = (size_t)doc.header_size_units << 8;
@@ -509,6 +547,42 @@ void decode_value_changes(Document &doc) {
     if (use_ids.size() == all_ids.size())
         use_ids = all_ids;
 
+    // --- 6.x per-id maxStartVcChain descriptor table (u64 offset + u8
+    // flags, indexed by idcode).  Located through a small header qword that
+    // points at a u64-total / u32-compressed-length wrapper; decompressed
+    // size is 9*(max_idcode+1). ---
+    struct MaxStartEntry {
+        uint64_t off = 0;
+        uint8_t flags = 0;
+    };
+    std::vector<MaxStartEntry> max_starts;
+    if (doc.info.major >= 6 && doc.info.max_idcode > 0 && doc.info.max_idcode < 1000000) {
+        const uint64_t want = 9ull * (doc.info.max_idcode + 1ull);
+        const size_t scan_limit = std::min(doc.data.size(), static_cast<size_t>(4096));
+        for (size_t q = 0; q + 8 <= scan_limit && max_starts.empty(); ++q) {
+            uint64_t o = load_u64(doc.data, q);
+            if (o + 12 > doc.data.size())
+                continue;
+            uint64_t total = load_u64(doc.data, (size_t)o);
+            uint32_t clen = load_u32(doc.data, (size_t)o + 8);
+            if (total != (uint64_t)clen + 12 || o + 12 + clen > doc.data.size())
+                continue;
+            std::vector<uint8_t> comp(doc.data.begin() + (size_t)o + 12,
+                                      doc.data.begin() + (size_t)o + 12 + clen);
+            for (auto &c : decompressor().candidates(comp)) {
+                if (c.size() != want || c.size() < 9 || load_u64(c, 0) != 0 || c[8] != 0)
+                    continue;
+                std::vector<MaxStartEntry> entries(c.size() / 9);
+                for (size_t i = 0; i < entries.size(); ++i) {
+                    entries[i].off = load_u64(c, i * 9);
+                    entries[i].flags = c[i * 9 + 8];
+                }
+                max_starts = std::move(entries);
+                break;
+            }
+        }
+    }
+
     // --- Find the descriptor-chain start and the seq-number mode.  Try
     // both seq modes and all candidate decompressions; a wrong start
     // normally fails within one or two descriptors. ---
@@ -535,7 +609,7 @@ void decode_value_changes(Document &doc) {
                             }
                             if (d.wvc) {
                                 ValueStreamDecoder ds(cc, d.data_off, id_width[use_ids[ii]], deltas,
-                                                      seq);
+                                                      seq, doc.info.major >= 6);
                                 ds.run();
                                 if (ds.ev.size() != d.count) {
                                     ok = false;
@@ -558,6 +632,45 @@ void decode_value_changes(Document &doc) {
             }
         }
     }
+    std::vector<StartCand> mapped_scands;
+    if (max_starts.size() == (size_t)doc.info.max_idcode + 1) {
+        for (size_t ci = doc.value_block_count; ci < extras.size(); ++ci) {
+            for (auto &cc : extras[ci].cand) {
+                for (int sm = 0; sm < 2; ++sm) {
+                    bool seq = sm == 1;
+                    std::vector<DescRec> dd;
+                    bool ok = true;
+                    for (auto id : use_ids) {
+                        if (id >= max_starts.size() || max_starts[id].off == 0) {
+                            DescRec skip;
+                            skip.block_idx = ~uint32_t(0);
+                            dd.push_back(skip);
+                            continue;
+                        }
+                        try {
+                            DescRec d = parse_value_descriptor(cc, (size_t)max_starts[id].off);
+                            if (d.count > 10000000ull) {
+                                ok = false;
+                                break;
+                            }
+                            dd.push_back(d);
+                        } catch (const Error &) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok)
+                        mapped_scands.push_back(StartCand{&cc, seq, std::move(dd)});
+                }
+            }
+        }
+    }
+    if (std::getenv("FSDBDUMP_DEBUG"))
+        std::fprintf(stderr, "[maxstart] entries=%zu mapped=%zu old=%zu\n", max_starts.size(),
+                     mapped_scands.size(), scands.size());
+    if (!mapped_scands.empty())
+        scands.insert(scands.begin(), mapped_scands.begin(), mapped_scands.end());
+
     if (scands.empty())
         throw Error("could not locate VC-chain descriptor start (extra blocks=" +
                     std::to_string(extras.size()) +
@@ -566,7 +679,60 @@ void decode_value_changes(Document &doc) {
     // There can be several byte offsets from which a superficially valid
     // descriptor split exists.  Only the correct one also decodes all VC
     // blocks.  Try the candidates until one fully validates.
-    for (auto &sc : scands) {
+    // 6.0 value streams continue into the next value block when ReadOneByte
+    // reaches the end of the current block (it increments scanbuf block idx
+    // and reloads).  Build a flattened candidate stream in block-index order
+    // from each block's largest decompression candidate.
+    std::vector<uint8_t> flat_vc;
+    std::vector<size_t> flat_block_start(doc.value_block_count);
+    bool flat_ok = doc.info.major >= 6 && doc.value_block_count > 0;
+    for (uint32_t bi = 0; bi < doc.value_block_count && flat_ok; ++bi) {
+        if (bi >= extras.size()) {
+            flat_ok = false;
+            break;
+        }
+        const std::vector<uint8_t> *pick = nullptr;
+        for (auto &c : extras[bi].cand)
+            if (!pick || c.size() > pick->size())
+                pick = &c;
+        if (!pick) {
+            flat_ok = false;
+            break;
+        }
+        flat_block_start[bi] = flat_vc.size();
+        flat_vc.insert(flat_vc.end(), pick->begin(), pick->end());
+    }
+    if (std::getenv("FSDBDUMP_DEBUG"))
+        std::fprintf(stderr, "[flat] ok=%d size=%zu blocks=%u\n", (int)flat_ok, flat_vc.size(),
+                     doc.value_block_count);
+    auto decode_seq_try = [&](const std::vector<uint8_t> &buf, size_t off, int width,
+                              const DescRec &d, bool seq_hint,
+                              std::vector<ValueChange> *out) -> bool {
+        std::string lasterr;
+        for (int k = 0; k < 2; ++k) {
+            bool sq = k ? !seq_hint : seq_hint;
+            try {
+                ValueStreamDecoder ds(buf, off, width, deltas, sq, doc.info.major >= 6);
+                ds.run();
+                if (ds.ev.size() != d.count) {
+                    lasterr =
+                        "count " + std::to_string(ds.ev.size()) + "/" + std::to_string(d.count);
+                    continue;
+                }
+                if (out)
+                    *out = std::move(ds.ev);
+                return true;
+            } catch (const Error &e) {
+                lasterr = e.what();
+            }
+        }
+        if (std::getenv("FSDBDUMP_DEBUG"))
+            std::fprintf(stderr, "[seqtryfail] off=%zu w=%d want=%llu: %s\n", off, width,
+                         (unsigned long long)d.count, lasterr.c_str());
+        return false;
+    };
+    for (size_t si = 0; si < scands.size(); ++si) {
+        auto &sc = scands[si];
         try {
             const std::vector<uint8_t> &chainp = *sc.cp;
             const std::vector<DescRec> &descs = sc.dd;
@@ -575,11 +741,9 @@ void decode_value_changes(Document &doc) {
             for (size_t ii = 0; ii < use_ids.size(); ++ii) {
                 const DescRec &d = descs[ii];
                 if (d.wvc) {
-                    ValueStreamDecoder ds(chainp, d.data_off, id_width[use_ids[ii]], deltas,
-                                          seq_mode);
-                    ds.run();
-                    require(ds.ev.size() == d.count, "WVC event count mismatch");
-                    out[ii] = std::move(ds.ev);
+                    if (!decode_seq_try(chainp, d.data_off, id_width[use_ids[ii]], d, seq_mode,
+                                        &out[ii]))
+                        throw Error("WVC event count mismatch");
                 }
             }
             for (uint32_t bi = 0; bi < doc.value_block_count; ++bi) {
@@ -591,41 +755,61 @@ void decode_value_changes(Document &doc) {
                     continue;
                 int bestscore = -1;
                 int bestcand = -1;
-                for (size_t ci = 0; ci < extras[bi].cand.size(); ++ci) {
+                if (flat_ok && bi < flat_block_start.size()) {
                     int score = 0;
                     for (size_t ii : idxs) {
                         const DescRec &d = descs[ii];
-                        try {
+                        size_t off = flat_block_start[bi] + d.block_off;
+                        if (off >= flat_vc.size() ||
+                            !decode_seq_try(flat_vc, off, id_width[use_ids[ii]], d, seq_mode,
+                                            nullptr))
+                            continue;
+                        ++score;
+                    }
+                    bestscore = score;
+                    bestcand = -2;
+                } else
+                    for (size_t ci = 0; ci < extras[bi].cand.size(); ++ci) {
+                        int score = 0;
+                        for (size_t ii : idxs) {
+                            const DescRec &d = descs[ii];
                             if (d.block_off >= extras[bi].cand[ci].size())
                                 continue;
-                            ValueStreamDecoder ds(extras[bi].cand[ci], d.block_off,
-                                                  id_width[use_ids[ii]], deltas, seq_mode);
-                            ds.run();
-                            if (ds.ev.size() == d.count)
+                            if (decode_seq_try(extras[bi].cand[ci], d.block_off,
+                                               id_width[use_ids[ii]], d, seq_mode, nullptr))
                                 ++score;
-                        } catch (const Error &) {
+                            else if (std::getenv("FSDBDUMP_DEBUG"))
+                                std::fprintf(
+                                    stderr, "[vcscorefail] bi=%u ci=%zu id=%llu off=%u want=%llu\n",
+                                    bi, ci, (unsigned long long)use_ids[ii], d.block_off,
+                                    (unsigned long long)d.count);
+                        }
+                        if (score > bestscore) {
+                            bestscore = score;
+                            bestcand = (int)ci;
                         }
                     }
-                    if (score > bestscore) {
-                        bestscore = score;
-                        bestcand = (int)ci;
-                    }
-                }
-                if (bestscore != (int)idxs.size())
+                if (bestscore != (int)idxs.size()) {
+                    if (std::getenv("FSDBDUMP_DEBUG"))
+                        std::fprintf(stderr, "[vcblockfail] bi=%u idxs=%zu best=%d\n", bi,
+                                     idxs.size(), bestscore);
                     throw Error("bad VC block candidate");
-                auto &vb = extras[bi].cand[bestcand];
+                }
+                const std::vector<uint8_t> &vb =
+                    (bestcand == -2) ? flat_vc : extras[bi].cand[bestcand];
                 for (size_t ii : idxs) {
                     const DescRec &d = descs[ii];
-                    ValueStreamDecoder ds(vb, d.block_off, id_width[use_ids[ii]], deltas, seq_mode);
-                    ds.run();
-                    require(ds.ev.size() == d.count, "VC event count mismatch");
-                    out[ii] = std::move(ds.ev);
+                    size_t off = d.block_off + (bestcand == -2 ? flat_block_start[bi] : 0);
+                    if (!decode_seq_try(vb, off, id_width[use_ids[ii]], d, seq_mode, &out[ii]))
+                        throw Error("VC event count mismatch");
                 }
             }
             for (size_t ii = 0; ii < use_ids.size(); ++ii)
                 doc.values[use_ids[ii]] = std::move(out[ii]);
             return;
-        } catch (const Error &) {
+        } catch (const Error &e) {
+            if (std::getenv("FSDBDUMP_DEBUG"))
+                std::fprintf(stderr, "[validatefail] %zu: %s\n", si, e.what());
             continue;
         }
     }

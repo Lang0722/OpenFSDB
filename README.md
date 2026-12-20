@@ -139,7 +139,7 @@ full record.
 | 5.0 type 1 | XA `xa.fsdb` | 495 vars exact | not validated |
 | 5.4 | `ace_latency_throughput.fsdb` | 19,253 vars exact | not validated |
 | 5.6 | `cpu.fsdb` | 1,123 vars exact | not validated |
-| 6.0 | `soc_ip_boundary.fsdb` | 36 vars exact | not validated |
+| 6.0 | `soc_ip_boundary.fsdb` | 36 vars exact | partial: 33/36 ids exact (2,054,771/2,054,836); derived aliases pending |
 | 6.0 | `test3.fsdb` | 123,623 vars exact | not validated |
 
 ## Known limits — please read before relying on a result
