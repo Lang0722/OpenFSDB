@@ -134,9 +134,10 @@ A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates
 totaling 16916/16619; `gate.fsdb` 3 totaling 50607/50788/50542;
 `behav.fsdb` 10 candidates).  On those files the later all-block validation
-picks the correct one.  On soc_ip all eight scands are seq=0 while the
-validated mixed/gate/behav candidates are seq=1.  The difference is not yet
-enough to infer a safe rule.
+picks the correct one.  A seq-mode discriminator also fails: test1's four
+candidates are all seq=0 (total 25,25,18,...), rtl's seven are seq=1, and
+analog has matching seq=0 and seq=1 candidates.  On soc_ip all eight scands
+are seq=0 (same as test1), so this is not sufficient for a safe rule.
 
 ## Other checks
 
