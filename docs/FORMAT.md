@@ -224,6 +224,26 @@ has this flag multiset (they all have 36 descriptors and flags like
 false-positive descriptor splits rather than the real chain, and gives a
 runtime signature to match when the parser is corrected.
 
+GDB also showed how the original library finds the descriptor for a variable:
+`ffrVar+8` (low 32 bits) is the current descriptor offset in the chain scan
+buffer (base = `ffrScanBuf+0x60`), and `ffrVar+0x28` is usually the public
+idcode (for some multi-bit slices in this file the internal ids 197/198
+correspond to public 7/14).  For the 36 selected `soc_ip_boundary` variables
+the runtime offsets sorted are:
+1,15,27,41,58,66,83,100,117,134,151,168,180,197,214,231,248,265,273,290,
+307,324,336,344,361,378,388,394,400,406,414,430,440,2099,2116.
+
+Crucial correction: the chain block is not one descriptor per selected
+variable.  Starting at offset 1 our old descriptor parser consumes exactly
+the same first 33 starts (through 440), but then continues sequentially at
+448/467/478/486..., while the runtime jumps from 440 to 2099/2116.  The
+bytes after 440 are descriptors for other variables (the file declares 198
+unique vars while the tree callback exposes only 36).  The old scanner's
+assumption "descriptors == use_ids.size() and consume cc.size()" is therefore
+wrong for this 6.0 file; the real reader needs the per-variable
+maxStartVcChain offset mapping (ffrVar+8) instead of sequential use-id order.
+
+
 ## Maintainer tips
 
 * The oracle is a test-time tool only and lives outside this repository.

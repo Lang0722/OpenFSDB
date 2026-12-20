@@ -151,6 +151,15 @@ instead of returning the wrong rc=0 result.  The 6.0 value-stream
 start/descriptor semantics are still unsolved.  A GDB trace of `ReadNavDBWithVC`/`ReadNavDB` shows the original library
 makes 13 WithVC + 22 VC calls with flag multisets different from every one
 of our eight scands, confirming the accepted split was a false positive.
+GDB also exposed the real per-variable descriptor offsets:
+`ffrVar+8` holds the chain offset (scan buffer base `ffrScanBuf+0x60`).
+Runtime offsets for selected ids start 1,15,27,... through440 and then jump
+to2099,2116 for the remaining selected vars.  Our parser matches the first
+33 starts but would then consume descriptors at448.. that belong to other
+(hidden) variables - the chain contains descriptors for more than the 36
+tree-visible vars (file declares198).  Thus the "one descriptor per use_id
+and consume all bytes" assumption is invalid; a per-variable offset map is
+required.  This is the current blocker and the next implementation target.
 
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
