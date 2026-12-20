@@ -200,9 +200,10 @@ differs; moving the pointer is not enough.
 chain scanner can find several internally consistent starts whose per-id
 counts are tiny (the observed candidates total 468..33,510).  The FsdbReader
 oracle for the same 36 ids has 2,054,836 events.  The first candidate that
-passes all block checks is wrong, yet the current `--values` path returns
-success and emits 468 events.  Treat 6.0 MDF value output as unverified
-until the descriptor start/count semantics are resolved.
+passes all block checks is wrong, and the previous code returned success
+with 468 events.  A fail-closed guard now throws
+`6.0 type7 MDF value streams are not verified; refusing to decode` for
+major=6/file_type=7 until the descriptor start/count semantics are resolved.
 
 ## Maintainer tips
 

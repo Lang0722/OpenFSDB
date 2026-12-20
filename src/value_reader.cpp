@@ -352,6 +352,11 @@ class ValueStreamDecoder {
 } // namespace
 
 void decode_value_changes(Document &doc) {
+    // The 6.0 type-7 MDF value path is known to accept a false-positive VC
+    // chain candidate (soc_ip_boundary: 468 emitted vs 2,054,836 oracle
+    // events).  Fail closed until that descriptor/start semantics is solved.
+    if (doc.info.major == 6 && doc.info.file_type == 7)
+        throw Error("6.0 type7 MDF value streams are not verified; refusing to decode");
 
     size_t H = (size_t)doc.header_size_units << 8;
     size_t close = H;

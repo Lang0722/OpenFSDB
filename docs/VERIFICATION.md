@@ -139,14 +139,16 @@ an XList offset.  Values remain metadata-only coverage.  A brute scan of every u
   produced zero candidates.  The legacy XList encoding/layout is a separate
   format, not just a moved pointer.
 
-**New false-positive warning (6.0):** `soc_ip_boundary.fsdb --values`
-currently exits 0 and emits 468 events for its 36 ids, but the FsdbReader
+**6.0 type7 fail-closed guard:** before this guard, `soc_ip_boundary.fsdb
+--values` exited 0 and emitted 468 events for its 36 ids, but the FsdbReader
 oracle has 2,054,836 events for the same ids (total and per-id counts do not
 match; interpreted bytes differ).  The VC-chain scanner accepted a
 syntactically consistent start candidate (8 candidates exist; their total
 counts are 468, 543, 764, 768, 880, 1,813, 33,510) but none is the true
-stream.  Do not treat this rc=0 as a successful MDF value decode; the 6.0
-value-stream start/descriptor semantics are still unsolved.
+stream.  `decode_value_changes` now explicitly throws
+`6.0 type7 MDF value streams are not verified; refusing to decode`
+instead of returning the wrong rc=0 result.  The 6.0 value-stream
+start/descriptor semantics are still unsolved.
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates
