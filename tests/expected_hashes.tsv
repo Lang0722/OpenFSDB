@@ -2,6 +2,7 @@
 test1_meta	--meta	${FSDB_WORK}/test1.fsdb	c98813516c8cc71d304e3f00a33095029c6bfb59d2a9eb205cbe3c8f4493d14e
 test1_val	--values	${FSDB_WORK}/test1.fsdb	33c966c8bd5498a5f95cf83cec9253bbabd4b9173a4647142e24ad747994f05e
 rtl_meta	--meta	${FSDB_WORK}/rtl.fsdb	d63115348452d905b3426c35b9d90079fe73627d8902daa82ea1b7370f29cf7d
+plimemory_val	--values	${VERDI_HOME}/demo/verilog/memory_demo/PLI_memory/eg.fsdb	3cf27f3f79ba9c816d96e9ea4828af4e54e42872806d659ac0b25439d80edc11
 rtl_val	--values	${FSDB_WORK}/rtl.fsdb	432c60457b13891dcdb264600ecd38cb2e0a6c06cd559476f4595c6246076b5f
 analog_meta	--meta	${ANALOG_FSDB}	133f838298248a79ce0d0d21b23fb780489df9fb8e1f4782c55bed3e9035d7a8
 analog_val	--values	${ANALOG_FSDB}	503a7fb1aeac7721ae1b7a7319ec49aa5c637db38f7367f168f7a12be1e08bb5

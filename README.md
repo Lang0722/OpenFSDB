@@ -123,7 +123,7 @@ full record.
 | 5.3 | `rtl.fsdb` | exact | exact (7,998 events) |
 | 5.3 | `multi_core/design.fsdb` | 38 vars exact | not validated |
 | 5.0 | nCompare Gold `pat101` / `pat102` | 127 vars exact each | not validated |
-| 5.1 type7 | `PLI_memory/eg.fsdb` | 24 vars exact | not validated |
+| 5.1 type7 | `PLI_memory/eg.fsdb` | 24 vars exact | exact (13,946 events) |
 | 6.1 | generated `test1.fsdb` | exact | exact (25 events) |
 | 5.8 type 1 | HSPICE `analog.fsdb` | 0 scopes, 6 vars exact | exact (690 events) |
 | 5.4 | `FSDB_Writer_Model/.../fsdbw.fsdb` | 5 event vars exact vs `fsdbdebug -tree` | not validated |

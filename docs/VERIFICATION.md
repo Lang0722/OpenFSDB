@@ -112,13 +112,14 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 35 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree, 5.4 fsdbw and legacy 4.3/4.2/2.3 layout recovery.
+All 36 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree, 5.4 fsdbw and legacy 4.3/4.2/2.3 layout recovery.
 
 | sample | oracle events | result |
 |---|---:|---|
 | `test1.fsdb` | 25 | 25/25 exact |
 | `rtl.fsdb` | 7,998 | 7,998/7,998 exact |
 | `analog.fsdb` (5.8 type1) | 690 | 690/690 exact, including float32 `bpb=2` and `bytes` |
+| `PLI_memory/eg.fsdb` (5.1 type7) | 13,946 | 13,946/13,946 exact, all fields incl. bytes |
 | `mixed.fsdb` | 16,916 | 16,916/16,916 exact |
 | `gate.fsdb` | 50,788 | 50,788/50,788 exact |
 | `behav.fsdb` | 1,831 | 1,831/1,831 exact |
@@ -126,7 +127,10 @@ All 35 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 e
 The value reader handles XList delta tables, VC-chain descriptors, BC1
 (pattern 0), BCN (pattern 4), CD_BUS (pattern 10), AB_MEM (pattern 11),
 AB_BUS (pattern 5/0x18) and VHDL_CBUS (pattern 6) streams.  It was not
-validated against an oracle for 5.4/5.6/6.0 MDF layouts.
+validated against an oracle for 5.4/5.6/6.0 MDF layouts.  The 5.1 type7
+`PLI_memory/eg.fsdb` case is now validated: 13,946 events match the oracle
+field-for-field (idcode,tick,seq,width,bpb,type,vc_dt,bytes), so it is in the
+manifest.
 
 Legacy 4.x/2.3 value decoding is also unsupported.  Probing the newly
 parsed legacy samples gives: `sample.fsdb` -> XList block eof;
