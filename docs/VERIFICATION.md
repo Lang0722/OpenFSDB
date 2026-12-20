@@ -183,6 +183,16 @@ is produced by an indirect callback (ffrDisk+0x13d8) writing two32-bit words,
 while our decoder has only a one-value delta_for.  That callback's6.0
 encoding is the next reverse target.
 
+Round-25 update: callback is
+`ReadDeltaXTagFromSBuf_HasReduce_simplified`; its delta table entry can be
+one u32 (size4) or two u32 (size8), and our XList parser currently truncates
+to u32.  More importantly, GDB cursor for id1 BC1 callbacks jumps from block
+offset25 to14658 in the same 65536-byte buffer after 13 callbacks, and bytes
+at that location are no longer the initial candidate content.  `ffrScanBuf`
+refills/decodes internal chunks in place, so the candidate is not a linear
+stream; linear ValueStreamDecoder cannot be fixed by seq/delta tweaks alone.
+Next: reverse ffrScanBuf chunk reload behavior.
+
 
 A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
 also have multiple internally consistent starts (`mixed.fsdb` 2 candidates

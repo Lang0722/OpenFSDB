@@ -333,6 +333,33 @@ callback) differs from our old `delta_for` simplification.  Code was reverted
 again to the fail-closed HEAD; next target is identifying/decoding that
 ffrDisk+0x13d8 callback for6.0.
 
+### Round-25: callback identified and scanbuf is not linear
+
+GDB read the actual callback pointer at `ffrData+0x13d8`: it is
+`ffrDisk::ReadDeltaXTagFromSBuf_HasReduce_simplified(ffrScanBuf*, uchar,
+uint2&, unsigned)`.  Decompiled it: `c&0x30` selects u8/u16/u32 index width
+(0x30 means index0 with no bytes); index is passed to
+`GetDeltaXTagByXIdx`, which reads either one u32 (table entry size4) or two
+u32s (size8) into the uint2 output.  Our `deltas` reader currently stores
+only a 32-bit value from XList, so a size8 table's high word would also need
+to be retained.
+
+GDB logged callback codes for id1's block0 stream.  The stream is truly not
+linear: after 13 callbacks the cursor jumps from buffer offset 25 to 14658
+without any callback for the bytes in between (same base pointer
+`ffrScanBuf+0x50 = 0x...7c40`).  At the jump point the runtime buffer bytes
+have changed from the initial candidate dump: initial candidate at 14656.. is
+`03 ff ff ff ff 00 00 00` but runtime at the cursor now shows
+`07 c1 00 33 01 05 02 06 ...`.  So `ffrScanBuf::ReadOneByte` refills/decodes
+chunks in place inside the same 65536-byte buffer; the decompressed 65536
+candidate is not a flat byte stream for the ValueStreamDecoder.
+
+That explains why our linear parser reaches byte26 code0x60 with an
+out-of-range u32 XTag index: original code never reads that byte next; the
+scanbuf cursor resumes at another internal chunk.  Next target is reversing
+`ReadOneByte`/ffrScanBuf chunk reload (not just the delta callback).  Code
+remains fail-closed, no experimental source changes this round.
+
 
 ## Maintainer tips
 
