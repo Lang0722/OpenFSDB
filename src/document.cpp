@@ -327,6 +327,10 @@ void parse_metadata_impl(Document &doc) {
         bool parsed = false;
         bool best_uses_event_tree = false;
         int best_quality = -1000000;
+        bool have_clean_standard = false;
+        int clean_standard_quality = -1000000;
+        std::vector<Scope> clean_standard_scopes;
+        uint64_t clean_standard_begin = 0;
         for (auto &candidate : decompressor().candidates(compressed)) {
             for (int dialect = 0; dialect < 2; ++dialect) {
                 if (dialect == 1 && !(doc.info.major == 5 && doc.info.minor == 8))
@@ -347,6 +351,13 @@ void parse_metadata_impl(Document &doc) {
                         else
                             --quality;
                     }
+                    if (dialect == 0 && quality == static_cast<int>(tree.scopes.size()) &&
+                        quality > clean_standard_quality) {
+                        clean_standard_quality = quality;
+                        clean_standard_scopes = tree.scopes;
+                        clean_standard_begin = tree.begin_var_start;
+                        have_clean_standard = true;
+                    }
                     if (quality > best_quality) {
                         best_quality = quality;
                         local_scopes = std::move(tree.scopes);
@@ -357,6 +368,12 @@ void parse_metadata_impl(Document &doc) {
                 } catch (const Error &) {
                 }
             }
+        }
+        if (have_clean_standard) {
+            local_scopes = std::move(clean_standard_scopes);
+            begin_var_start = clean_standard_begin;
+            best_uses_event_tree = false;
+            parsed = true;
         }
         if (parsed && best_uses_event_tree)
             doc.fsdb58_event_tree = true;
@@ -429,6 +446,8 @@ std::vector<uint8_t> read_file_bytes(const std::string &path) {
 
 Document::Document(std::vector<uint8_t> bytes) : data(std::move(bytes)) {
     parse_header(*this);
+    if (this->info.major > 5 || (this->info.major == 5 && this->info.minor >= 4))
+        load_field_type_table(*this);
     parse_metadata();
 }
 

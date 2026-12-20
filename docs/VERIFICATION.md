@@ -58,6 +58,15 @@ file=/.../test3.fsdb version=6.0 file_type=0 trees=2 scopes=24850 var_records=12
 file=/.../xa.fsdb version=5.0 file_type=1 trees=1 scopes=235 var_records=495 unique_ids=495
 ```
 
+A second field-map issue was fixed: 5.4+ files whose layout is the classic
+fixed-size (standard-layout) path now load the field-type table as well.
+Previously only the fallback layout path loaded it.  This unlocked
+`VIA/demo/waveform/modport.fsdb` (5.8 type0): 12 scopes, 24 vars exact
+against the JSON FsdbReader oracle (all public fields plus dir/bpb).  The
+6.0 `riscv.fsdb` also becomes parseable (155 scopes matching oracle) but is
+still partial: 1,316 of 1,467 declared vars decoded, so it is not listed as
+exact.
+
 `multiProtocol/novas.fsdb` (5.8 digital) now decodes its event-tree scope
 dialect: event scopes with one-string names plus `0x5a` event scopes (extra
 type byte and width-coded event field), and 0x26 event variables with
@@ -91,7 +100,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 27 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree and 5.4 fsdbw event-variable support.
+All 28 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree and 5.4 fsdbw event-variable support.
 
 | sample | oracle events | result |
 |---|---:|---|
@@ -138,5 +147,7 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
   previous-version file.  The comparison covers 250 scope paths, 1,094
   event variables in order (idcode, name, path, lbit, rbit, dtid); the
   variable `type` is the raw 0x26 event-variable token.
+* `riscv.fsdb` (6.0): scopes match oracle (155/155) but only 1,316 of
+  1,467 declared variables are decoded.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.
