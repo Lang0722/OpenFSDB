@@ -127,6 +127,7 @@ full record.
 | 6.1 | generated `test1.fsdb` | exact | exact (25 events) |
 | 5.8 type 1 | HSPICE `analog.fsdb` | 0 scopes, 6 vars exact | exact (690 events) |
 | 5.8 digital | `multiProtocol/novas.fsdb` | 250 scopes, 1,094 event vars exact vs `fsdbdebug -tree` | not validated |
+| 5.8 digital | `multiDb` 5.8 samples (`directed_test`, `random_wr_rd`, `random_fulline`, `reorder_wr_rd`) | 4/4 exact vs `fsdbdebug -tree` (scopes 32/33/300/33; vars 625/625/1109/625) | not validated |
 | 5.0 type 1 | XA `xa.fsdb` | 495 vars exact | not validated |
 | 5.4 | `ace_latency_throughput.fsdb` | 19,253 vars exact | not validated |
 | 5.6 | `cpu.fsdb` | 1,123 vars exact | not validated |

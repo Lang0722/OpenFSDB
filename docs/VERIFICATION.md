@@ -63,7 +63,8 @@ dialect: event scopes with one-string names plus `0x5a` event scopes (extra
 type byte and width-coded event field), and 0x26 event variables with
 dtid-specific extras (relation 303, index 304, stream 302).  All 250 scope
 paths, 1,094 variable names/ids/paths and their order match `fsdbdebug -tree`
-ground truth exactly (lbit/rbit 0, dtid 302/303/304 distribution
+ground truth exactly; the same check passed for the four other `multiDb`
+5.8 digital samples (32/625, 33/625, 300/1,109, 33/625 scopes/vars). (lbit/rbit 0, dtid 302/303/304 distribution
 90/4/1000).  The full metadata output hash is in the manifest.  A parent
 section that follows a child section without its own var_start is assigned
 to the parent (postorder), matching the single such case in this file.
@@ -82,7 +83,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 22 manifest hashes passed after the refactor, candidate-scoring fixes and 5.8 event-tree implementation.
+All 26 manifest hashes passed after the refactor, candidate-scoring fixes and 5.8 event-tree implementation.
 
 | sample | oracle events | result |
 |---|---:|---|

@@ -16,6 +16,10 @@ pat101_gold_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/Gold/pat101.fsdb	
 pat102_gold_meta	--meta	${VERDI_HOME}/demo/nCompare/nCmp_demo2/Gold/pat102.fsdb	229d9ea236308fe2c7630240fc4c8244bd25bd0c56b7a06af584423abdba8ab0
 plimemory_meta	--meta	${VERDI_HOME}/demo/verilog/memory_demo/PLI_memory/eg.fsdb	7d2e5f1f5ef87dcd5c998b19796072e03a6cbc9760eaeb82389d44faedb34e52
 novas_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/batchMode/multiProtocol/novas.fsdb	8606e2a259b3ae48fb4783522e55881632035fa94fe05beb6bde8b62aa98cb4b
+directed_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/singleProtocol/directed_test.fsdb	9dd1c964b821be65ca8e6102d924b49dbd7b6206da0c71d67d7517c33976e2a9
+random_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/singleProtocol/random_wr_rd.fsdb	0cf5f8b4eaa4bcfc0b85fea9cad4dfd83bf259a07b81dfc50014ab57f8db6183
+fulline_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/multiProtocol/random_fulline.fsdb	6cce24dbbdc43ee166f6b109e357f272f4f69fd43df8dca280ce39f114829fd0
+reorder_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/singleProtocol/reorder_wr_rd.fsdb	00d1372a6f321765c9af86a919d0b0e438cff2372f68cd4d9438f90c7efe47ed
 ace_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/batchMode/singleProtocol/ace_latency_throughput.fsdb	30183ea6403d79ba68cc9db773843e497d4936059b64036388d5e487cf893bca
 cpu_meta	--meta	${VERDI_HOME}/share/VIA/demo/waveform/cpu.fsdb	28e8290d189f702a01db16fb0cadafbb5331b661f56a375f470ea7824e0f1877
 socip_meta	--meta	${VERDI_HOME}/demo/IDX/EIP_Debug/minsoc/sim/soc_ip_boundary.fsdb	5a0870164bb67398440acd4287dab649f4bb785849e4a69e27296e886cea6264
