@@ -130,6 +130,14 @@ counts are 468, 543, 764, 768, 880, 1,813, 33,510) but none is the true
 stream.  Do not treat this rc=0 as a successful MDF value decode; the 6.0
 value-stream start/descriptor semantics are still unsolved.
 
+A simple "reject ambiguous scands" guard is not valid: oracle-exact samples
+also have multiple internally consistent starts (`mixed.fsdb` 2 candidates
+totaling 16916/16619; `gate.fsdb` 3 totaling 50607/50788/50542;
+`behav.fsdb` 10 candidates).  On those files the later all-block validation
+picks the correct one.  On soc_ip all eight scands are seq=0 while the
+validated mixed/gate/behav candidates are seq=1.  The difference is not yet
+enough to infer a safe rule.
+
 ## Other checks
 
 * A tree decompression candidate can be syntactically valid but start with a
