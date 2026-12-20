@@ -272,7 +272,16 @@ void parse_metadata_impl(Document &doc) {
     auto parse_section = [&](const std::vector<uint8_t> &bytes, size_t offset) -> VariableSection {
         if (doc.fsdb58_event_tree)
             return parse_event_variable_section(bytes, offset);
-        return parse_classic_section(bytes, offset);
+        try {
+            return parse_classic_section(bytes, offset);
+        } catch (const Error &) {
+            // Some otherwise classic blocks end in a 0xbf event-variable
+            // group (seen in the 5.4 fsdbwriter sample).  Only try the event
+            // grammar when the classic parse has genuinely failed.
+            VariableSection section = parse_event_variable_section(bytes, offset);
+            doc.event_variable_stream = true;
+            return section;
+        }
     };
 
     auto load_var_block = [&](uint32_t block_index, uint32_t offset) -> bool {
@@ -403,7 +412,7 @@ void parse_metadata_impl(Document &doc) {
         }
     }
 
-    if (doc.fsdb58_event_tree)
+    if (doc.fsdb58_event_tree || doc.event_variable_stream)
         decode_event_tree_variables(doc);
     decode_mdf_variables(doc);
     if (doc.info.major == 5 && doc.info.minor == 0 && doc.info.file_type == 1)

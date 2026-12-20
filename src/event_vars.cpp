@@ -149,8 +149,15 @@ void decode_event_tree_variables(Document &doc) {
             } else if (index == 0) {
                 owner.clear(); // root-level variables have a bare name path
             } else if (have_previous) {
-                size_t dot = previous_owner.rfind('.');
-                owner = dot == std::string::npos ? std::string() : previous_owner.substr(0, dot);
+                if (previous_owner.empty() && !doc.scopes.empty()) {
+                    // After the root-level variables, a continuation section
+                    // belongs to the first scope (fsdbwriter 5.4 sample).
+                    owner = doc.scopes.front().path;
+                } else {
+                    size_t dot = previous_owner.rfind('.');
+                    owner =
+                        dot == std::string::npos ? std::string() : previous_owner.substr(0, dot);
+                }
             } else {
                 valid = false;
                 break;

@@ -69,6 +69,14 @@ ground truth exactly; the same check passed for the four other `multiDb`
 section that follows a child section without its own var_start is assigned
 to the parent (postorder), matching the single such case in this file.
 
+The 5.4 `fsdbwriter` sample uses the same 0x26 event-variable record
+grammar inside a classic tree/block container: its var block begins with
+`0xbf`, and a 0xff-terminated 4-variable root section is followed by another
+scope section for `$trans_root`.  `parse_classic_section` is tried first;
+if it genuinely fails, the event-variable parser is used as a fallback and
+the event-variable rebuild resolves the continuation section to the first
+scope.  This yields 5 exact variables against `fsdbdebug -tree`.
+
 For `test3.fsdb`, the final two variables (`$internal_attribute.fs_inject_time[63:0]`
 id27787 and `last_strobe_time[63:0]` id27788) come from the classic `0xd8`
 tail block; all other variables are recovered by the 6.0 concatenated d5
@@ -83,7 +91,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 26 manifest hashes passed after the refactor, candidate-scoring fixes and 5.8 event-tree implementation.
+All 27 manifest hashes passed after the refactor, candidate-scoring fixes, 5.8 event-tree and 5.4 fsdbw event-variable support.
 
 | sample | oracle events | result |
 |---|---:|---|
@@ -108,8 +116,9 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
   (5.3, 38 trees, 76 scopes, 38 vars exact), the Gold `pat101`/`pat102`
   samples (5.0, 9 scopes, 127 vars exact; previously 4 scopes/0 vars) and
   `PLI_memory/eg.fsdb` (5.1 type7, 2 scopes, 24 vars exact; previously
-  13/24 vars).  It also makes the malformed 5.4 `fsdbw.fsdb` fail loudly
-  instead of printing garbage partial metadata.
+  13/24 vars).  The 5.4 `fsdbw.fsdb` 0xbf event-variable group is now also
+  decoded (5 vars exact vs `fsdbdebug -tree`, paths include
+  `$trans_root.stream1`).
 * After the main refactor, the old vs new CLI outputs had identical SHA-256
   for the 16 pre-refactor baseline invocations.  The refactored binary and
   source were built from the clean checkout with CMake and `-Wall -Wextra

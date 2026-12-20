@@ -20,6 +20,7 @@ directed_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/singleP
 random_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/singleProtocol/random_wr_rd.fsdb	0cf5f8b4eaa4bcfc0b85fea9cad4dfd83bf259a07b81dfc50014ab57f8db6183
 fulline_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/multiProtocol/random_fulline.fsdb	6cce24dbbdc43ee166f6b109e357f272f4f69fd43df8dca280ce39f114829fd0
 reorder_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/multiDb/singleProtocol/reorder_wr_rd.fsdb	00d1372a6f321765c9af86a919d0b0e438cff2372f68cd4d9438f90c7efe47ed
+fsdbw_meta	--meta	${VERDI_HOME}/share/NPI/example/via_examples/NPI_Models/FSDB_Writer_Model/reader_example/fsdbw.fsdb	21e078a54f8ecb44b9676d641224252e3a464a781d44699347898c3a8f596aca
 ace_meta	--meta	${VERDI_HOME}/share/verdi_perf/perfExamples/batchMode/singleProtocol/ace_latency_throughput.fsdb	30183ea6403d79ba68cc9db773843e497d4936059b64036388d5e487cf893bca
 cpu_meta	--meta	${VERDI_HOME}/share/VIA/demo/waveform/cpu.fsdb	28e8290d189f702a01db16fb0cadafbb5331b661f56a375f470ea7824e0f1877
 socip_meta	--meta	${VERDI_HOME}/demo/IDX/EIP_Debug/minsoc/sim/soc_ip_boundary.fsdb	5a0870164bb67398440acd4287dab649f4bb785849e4a69e27296e886cea6264

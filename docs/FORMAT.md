@@ -236,3 +236,15 @@ parsing is unchanged.
   rebuilds the list in stream order and resolves that one orphan structurally
   as the parent path of the previous section's owner.
 * The event-variable type is exposed as `Variable::type = 0x26` (38).
+
+### Event-variable fallback outside 5.8 event trees
+
+The 5.4 `fsdbwriter` sample contains a classic tree/block layout whose var
+block also starts with `0xbf` and uses the same 0x26 event-variable records.
+`parse_classic_section` is attempted first; only when it fails does
+`parse_section` try the event parser.  If the event parser succeeds, the
+stream is rebuilt in section order.  Its first 0xff-terminated section (4
+relation variables at offset 1) is root-level; the following section (one
+stream variable, id5) belongs to the first scope `$trans_root`, giving the
+path `$trans_root.stream1` and total 5 exact variables against
+`fsdbdebug -tree`.
