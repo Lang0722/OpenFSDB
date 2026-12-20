@@ -126,6 +126,7 @@ full record.
 | 5.1 type7 | `PLI_memory/eg.fsdb` | 24 vars exact | not validated |
 | 6.1 | generated `test1.fsdb` | exact | exact (25 events) |
 | 5.8 type 1 | HSPICE `analog.fsdb` | 0 scopes, 6 vars exact | exact (690 events) |
+| 5.8 digital | `multiProtocol/novas.fsdb` | 250 scopes, 1,094 event vars exact vs `fsdbdebug -tree` | not validated |
 | 5.0 type 1 | XA `xa.fsdb` | 495 vars exact | not validated |
 | 5.4 | `ace_latency_throughput.fsdb` | 19,253 vars exact | not validated |
 | 5.6 | `cpu.fsdb` | 1,123 vars exact | not validated |
@@ -134,14 +135,15 @@ full record.
 
 ## Known limits — please read before relying on a result
 
-These are real, currently unimplemented layout families, not bugs disguised
-as features.  OpenFSDB is a whitelist reader for the layouts listed above;
+The following are real remaining limitations, not bugs disguised as
+features.  OpenFSDB is a whitelist reader for the layouts listed above;
 it throws rather than silently returning made-up metadata.
 
 * **5.8 digital MDF** (`share/verdi_perf/.../multiProtocol/novas.fsdb`):
-  the four compressed blocks can be located (layout length candidates plus
-  `close+0x98` data start), but its scope-tree records include `Event ID`
-  repeated scopes and scope-extra-info records that are not decoded yet.
+  metadata is now exact (250 scopes, 1,094 event variables; see
+  `docs/VERIFICATION.md`), but its value-change decoding has not been
+  validated.  Event-variable stream-extra lists with a non-zero dense field
+  count are explicitly unsupported.
 * **Value-change decoding for 5.4/5.6/6.0 MDF layouts** is not verified.
   The NavDB path that is implemented was validated on 5.1/5.3/5.8-type1/6.1
   digital and mixed files.

@@ -198,3 +198,41 @@ partial guessed values.
   JSONL consumers depend on the field names and order in `fsdbdump`.
 * `--values` is intentionally parser-layout specific; do not silently return
   an empty map for an unsupported layout.
+
+
+## 5.8 digital event-tree dialect
+
+`novas.fsdb` has `max_glitch_num=1` and uses the event-tree scope reader
+(`ReadScopeTree_EventTree`) instead of the ordinary `ReadScopeBlockData`.
+OpenFSDB enables a 5.8-only dialect in `parse_tree_block`; ordinary tree
+parsing is unchanged.
+
+* Token `0x40` marks the end of an event-tree block (the classic `0xff` end
+  marker is also accepted).  The first tree block ends with `0x40`.
+* Ordinary event scopes (all non-`0x5a` classic-range tokens) contain only
+  one name string (no module / legacy third string), then the usual low-two
+  bit var_start mask.  There is no prev-link handling in the event reader.
+* Token `0x5a` is an event scope.  After the token comes a byte, then the
+  name, then a high-bit-coded integer (`bits 0xc0`: 0→u8, 0x40→u16,
+  0x80→u32, 0xc0→u64), then the usual scope flag/var_start byte.
+  These are the repeated `master_0`, `slave_0`, `rn_N`, `sn_N`, ... scopes.
+* Event variable block: starts at offset 1 (after a leading `0xbf` at the
+  block byte 0); each 0xff-terminated section contains records with token
+  `0x26`.  The common variable header is followed by dtid-specific extras:
+  - dtid 303 (relation): one byte + one string;
+  - dtid 304 (index): flags byte; if bit0 then u32 else u16 index; if bit1
+    then one string;
+  - dtid 302 (stream): flags byte.  Low two bits 3 means an empty dense
+    field list (the only form present in the validated file).  Other widths
+    (0=u8 count, 1=u16 count, 2=u32 count) would be followed by packed
+    element widths; non-empty lists intentionally throw.
+* A B-mask `0x30` record with D bit 8 precedes its dtid extras with one
+  more width-coded field (same high-two-bit code; 0x00→u8 here).  This is
+  `VarBlk_ReadVar`'s optional field at `ffrData20+0x1928`.
+* Sections are normally located by scope `var_start`.  A section that
+  immediately follows a child section but has no var_start belongs to the
+  parent scope (postorder ownership): on `novas.fsdb` exactly one such
+  section exists (id782, owner `...chi_system_0.rn_0`).  `decode_event_tree_variables`
+  rebuilds the list in stream order and resolves that one orphan structurally
+  as the parent path of the previous section's owner.
+* The event-variable type is exposed as `Variable::type = 0x26` (38).

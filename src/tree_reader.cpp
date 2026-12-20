@@ -39,7 +39,7 @@ void skip_upscope_prev_link(Cursor &c) {
 } // namespace
 
 TreeBlock parse_tree_block(const std::vector<uint8_t> &bytes, const FieldTypeTable *field_types,
-                           const std::string &path_separator) {
+                           const std::string &path_separator, bool fsdb58_dialect) {
     Cursor c(bytes);
     std::vector<Scope> out;
     uint64_t begin_var_start = 0;
@@ -49,7 +49,7 @@ TreeBlock parse_tree_block(const std::vector<uint8_t> &bytes, const FieldTypeTab
     while (c.p < bytes.size()) {
         size_t p0 = c.p;
         uint8_t t = c.u8();
-        if (t == 0xff) {
+        if (t == 0xff || (fsdb58_dialect && t == 0x40)) {
             ended = true;
             break;
         }
@@ -180,11 +180,34 @@ TreeBlock parse_tree_block(const std::vector<uint8_t> &bytes, const FieldTypeTab
             continue;
         }
         if (t <= 0x3e || (t >= 0x51 && t <= 0x63)) {
+            // FSDB 5.8's event-tree scope reader uses a different grammar for
+            // the classic token range: ordinary scopes carry only a name,
+            // token 0x5a adds a type byte first and one extra width-coded
+            // integer after the name (see ScopeBlk_ReadEventScope).
+            bool event_scope = fsdb58_dialect && t == 0x5a;
             Scope s;
             s.token = t;
-            s.name = c.str();
-            s.module = c.str();
-            (void)c.str(); // third legacy string, not exposed by the public API
+            if (fsdb58_dialect) {
+                if (event_scope) {
+                    (void)c.u8(); // event-tree type byte after 'Z'
+                    s.name = c.str();
+                    uint8_t width_code = c.u8() & 0xc0;
+                    if (width_code == 0)
+                        (void)c.u8();
+                    else if (width_code == 0x40)
+                        (void)c.u16();
+                    else if (width_code == 0x80)
+                        (void)c.u32();
+                    else
+                        (void)c.u64();
+                } else {
+                    s.name = c.str();
+                }
+            } else {
+                s.name = c.str();
+                s.module = c.str();
+                (void)c.str(); // third legacy string, not exposed by the public API
+            }
             uint8_t A = c.u8();
             if ((A & 3) == 3)
                 throw Error("scope-extra attribute stream not supported");
@@ -192,7 +215,7 @@ TreeBlock parse_tree_block(const std::vector<uint8_t> &bytes, const FieldTypeTab
                 s.var_start = c.u32();
             else if ((A & 3) == 2)
                 s.var_start = c.u64();
-            if ((A & 4) && !(A & 8))
+            if (!fsdb58_dialect && (A & 4) && !(A & 8))
                 peek_prev_link(c);
             stack.push_back(s.name);
             fidstack.push_back(0);

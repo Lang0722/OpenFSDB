@@ -22,6 +22,8 @@ struct Document {
     FileInfo info;
     FieldTypeTable field_types;
     bool field_types_loaded = false;
+    bool fsdb58_event_tree = false;
+    uint64_t root_var_start = 0;
 
     std::vector<Block> tree_blocks;
     std::vector<Block> var_blocks;

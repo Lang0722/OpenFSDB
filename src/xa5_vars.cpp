@@ -79,7 +79,7 @@ void decode_xa5_variables(Document &doc) {
         bool valid = true;
         while (pos < candidate.size()) {
             try {
-                ClassicSection section = parse_classic_section(candidate, pos);
+                VariableSection section = parse_classic_section(candidate, pos);
                 if (section.end <= pos) {
                     valid = false;
                     break;

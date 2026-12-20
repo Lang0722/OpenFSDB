@@ -58,6 +58,16 @@ file=/.../test3.fsdb version=6.0 file_type=0 trees=2 scopes=24850 var_records=12
 file=/.../xa.fsdb version=5.0 file_type=1 trees=1 scopes=235 var_records=495 unique_ids=495
 ```
 
+`multiProtocol/novas.fsdb` (5.8 digital) now decodes its event-tree scope
+dialect: event scopes with one-string names plus `0x5a` event scopes (extra
+type byte and width-coded event field), and 0x26 event variables with
+dtid-specific extras (relation 303, index 304, stream 302).  All 250 scope
+paths, 1,094 variable names/ids/paths and their order match `fsdbdebug -tree`
+ground truth exactly (lbit/rbit 0, dtid 302/303/304 distribution
+90/4/1000).  The full metadata output hash is in the manifest.  A parent
+section that follows a child section without its own var_start is assigned
+to the parent (postorder), matching the single such case in this file.
+
 For `test3.fsdb`, the final two variables (`$internal_attribute.fs_inject_time[63:0]`
 id27787 and `last_strobe_time[63:0]` id27788) come from the classic `0xd8`
 tail block; all other variables are recovered by the 6.0 concatenated d5
@@ -72,7 +82,7 @@ comparison covers the complete 495-variable order.
 
 Comparison is as a multiset of `(idcode,tick,seq,width,bpb,type,bytes)` for
 the wide layouts, or the documented tuple subset for the digital samples.
-All 21 manifest hashes passed after the refactor and candidate-scoring fixes.
+All 22 manifest hashes passed after the refactor, candidate-scoring fixes and 5.8 event-tree implementation.
 
 | sample | oracle events | result |
 |---|---:|---|
@@ -112,8 +122,11 @@ validated against an oracle for 5.4/5.6/6.0 MDF layouts.
 
 ## Known gaps (not claimed as verified)
 
-* 5.8 digital MDF scope tree/event scope records (`novas.fsdb`); block
-  discovery is implemented as best effort, tree parsing throws.
-* Value-change decoding for 5.4/5.6/6.0 MDF layouts.
+* Value-change decoding for 5.4/5.6/6.0 MDF layouts (including 5.8 digital).
+* `novas.fsdb` metadata is exact against `fsdbdebug -tree` rather than the
+  JSON FsdbReader helper: the helper does not emit metadata for this
+  previous-version file.  The comparison covers 250 scope paths, 1,094
+  event variables in order (idcode, name, path, lbit, rbit, dtid); the
+  variable `type` is the raw 0x26 event-variable token.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.

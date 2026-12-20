@@ -13,6 +13,7 @@
 #include "classic_vars.hpp"
 #include "codec.hpp"
 #include "decompression.hpp"
+#include "event_vars.hpp"
 #include "mdf_vars.hpp"
 #include "tree_reader.hpp"
 #include "value_reader.hpp"
@@ -268,6 +269,12 @@ void parse_metadata_impl(Document &doc) {
     std::vector<uint8_t> have(doc.var_blocks.size(), 0);
     std::map<std::pair<uint32_t, uint32_t>, std::vector<Variable>> cache;
 
+    auto parse_section = [&](const std::vector<uint8_t> &bytes, size_t offset) -> VariableSection {
+        if (doc.fsdb58_event_tree)
+            return parse_event_variable_section(bytes, offset);
+        return parse_classic_section(bytes, offset);
+    };
+
     auto load_var_block = [&](uint32_t block_index, uint32_t offset) -> bool {
         if (have[block_index] == 1)
             return true;
@@ -278,7 +285,7 @@ void parse_metadata_impl(Document &doc) {
                                             doc.var_blocks[block_index].length);
         for (auto &candidate : decompressor().candidates(compressed)) {
             try {
-                auto probe = parse_classic_section(candidate, offset);
+                auto probe = parse_section(candidate, offset);
                 bool sane = !probe.variables.empty();
                 for (const Variable &var : probe.variables) {
                     if (var.name.empty() || var.type >= 0xbf || var.idcode == 0 ||
@@ -309,32 +316,43 @@ void parse_metadata_impl(Document &doc) {
         std::vector<Scope> local_scopes;
         uint64_t begin_var_start = 0;
         bool parsed = false;
+        bool best_uses_event_tree = false;
         int best_quality = -1000000;
         for (auto &candidate : decompressor().candidates(compressed)) {
-            try {
-                TreeBlock tree = parse_tree_block(
-                    candidate, doc.field_types.fields.empty() ? nullptr : &doc.field_types);
-                // A shorter candidate can occasionally leave a valid-looking
-                // trailer ahead of the token stream (e.g. a leading 0x2a
-                // byte that is parsed as a scope with binary-garbage name).
-                // Prefer candidates whose scope names are printable.
-                int quality = 0;
-                for (const Scope &scope : tree.scopes) {
-                    if (!scope.name.empty() && printable_ascii(scope.name) &&
-                        printable_ascii(scope.path))
-                        ++quality;
-                    else
-                        --quality;
+            for (int dialect = 0; dialect < 2; ++dialect) {
+                if (dialect == 1 && !(doc.info.major == 5 && doc.info.minor == 8))
+                    continue;
+                try {
+                    TreeBlock tree = parse_tree_block(
+                        candidate, doc.field_types.fields.empty() ? nullptr : &doc.field_types, ".",
+                        dialect == 1);
+                    // A shorter candidate can occasionally leave a valid-looking
+                    // trailer ahead of the token stream (e.g. a leading 0x2a
+                    // byte that is parsed as a scope with binary-garbage name).
+                    // Prefer candidates whose scope names are printable.
+                    int quality = 0;
+                    for (const Scope &scope : tree.scopes) {
+                        if (!scope.name.empty() && printable_ascii(scope.name) &&
+                            printable_ascii(scope.path))
+                            ++quality;
+                        else
+                            --quality;
+                    }
+                    if (quality > best_quality) {
+                        best_quality = quality;
+                        local_scopes = std::move(tree.scopes);
+                        begin_var_start = tree.begin_var_start;
+                        best_uses_event_tree = dialect == 1;
+                        parsed = true;
+                    }
+                } catch (const Error &) {
                 }
-                if (quality > best_quality) {
-                    best_quality = quality;
-                    local_scopes = std::move(tree.scopes);
-                    begin_var_start = tree.begin_var_start;
-                    parsed = true;
-                }
-            } catch (const Error &) {
             }
         }
+        if (parsed && best_uses_event_tree)
+            doc.fsdb58_event_tree = true;
+        if (parsed)
+            doc.root_var_start = begin_var_start;
         if (!parsed)
             throw Error("could not parse tree block " + std::to_string(tree_index));
 
@@ -356,9 +374,7 @@ void parse_metadata_impl(Document &doc) {
             auto key = std::make_pair(block_index, offset);
             auto it = cache.find(key);
             if (it == cache.end()) {
-                it = cache
-                         .emplace(key,
-                                  parse_classic_section(var_cache[block_index], offset).variables)
+                it = cache.emplace(key, parse_section(var_cache[block_index], offset).variables)
                          .first;
             }
             for (Variable var : it->second) {
@@ -378,7 +394,7 @@ void parse_metadata_impl(Document &doc) {
                 throw Error("begin-tree var_start block index out of range");
             if (!load_var_block(block_index, offset))
                 throw Error("could not decompress begin-tree var block");
-            auto list = parse_classic_section(var_cache[block_index], offset).variables;
+            auto list = parse_section(var_cache[block_index], offset).variables;
             for (Variable var : list) {
                 var.path = var.name;
                 ++doc.raw_variable_count;
@@ -387,6 +403,8 @@ void parse_metadata_impl(Document &doc) {
         }
     }
 
+    if (doc.fsdb58_event_tree)
+        decode_event_tree_variables(doc);
     decode_mdf_variables(doc);
     if (doc.info.major == 5 && doc.info.minor == 0 && doc.info.file_type == 1)
         decode_xa5_variables(doc);

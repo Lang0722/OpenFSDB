@@ -12,6 +12,7 @@ add_library(openfsdb
     src/field_types.cpp
     src/tree_reader.cpp
     src/classic_vars.cpp
+    src/event_vars.cpp
     src/mdf_vars.cpp
     src/xa5_vars.cpp
     src/value_reader.cpp
