@@ -187,5 +187,15 @@ are seq=0 (same as test1), so this is not sufficient for a safe rule.
   aliased id 214.  Both are recorded, so this file is not a full-exact
   manifest entry.  The file header reports 4,644 declared records, so the
   CLI still prints its partial-coverage note for 4,349.
+* Seven remaining failed files are not malformed: the FsdbReader oracle
+  opens all of them.  They are older FSDB generations: four version 4.2
+  nCompare files (`RTL/pat101`, `Gate/pat101`, `Gate/ori`,
+  `RTL/verilog`), two version 4.3 files (ModelSim `sample.fsdb` and
+  `fulldump.fsdb`), and one version 2.3 file (`ahb32.bus.fsdb`).  The 4.2
+  files store magic/version in a swapped byte order (`48 d9 3e 1c` /
+  `01 02 03 04`); the little-endian 4.3 files pass the magic but have
+  header-size byte 0 at 0x3c (the word there is `00 01 01 00`), and the
+  parser only handles the 5.x/6.x header-layout variants.  Supporting these
+  legacy layouts is a separate coverage opportunity.
 * Unknown writer versions and non-Verilog variable records outside the
   tested matrix.

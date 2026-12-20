@@ -325,3 +325,25 @@ Remaining `soc.fsdb` gaps: 56 enum-like variables have oracle dtid values
 id 213 where oracle exposes aliased id 214.  All other compared fields match.
 Structural types and vector records are preserved in
 `FieldTypeTable::arrays` with their original kind.
+
+
+## Legacy FSDB 2.3/4.2/4.3 files (not implemented)
+
+Seven bundled files that still fail are valid older FSDB generations, not
+corrupt input: the FsdbReader oracle returns file_info for all of them.
+
+* Version 4.2 nCompare files (`RTL/pat101.fsdb`, `Gate/pat101.fsdb`,
+  `Gate/ori.fsdb`, `RTL/verilog.fsdb`): bytes at offset 4 are
+  `48 d9 3e 1c` (the standard magic in reversed order) and offset 8 is
+  `01 02 03 04`; integer fields look big-endian.  Oracle reports version
+  "4.2", file_type=0.
+* Version 4.3 little-endian files (`sample.fsdb` 3,957 bytes, `fulldump.fsdb`
+  23,300 bytes): magic/endianness pass, but `data[0x3c] == 0` makes the
+  5.x header-size check fail.  The u32 at 0x3c is `0x00010100`.  Patching
+  byte 0x3c to 1 (header size 256) advances past that check but c0/c1 at
+  H=256 are invalid, so the legacy block-layout table is elsewhere/different.
+* Version 2.3 `ahb32.bus.fsdb`: oracle reports version "2.3",
+  file_type=0; header magic differs (`fc 3d d9 48` bytes at offset 4).
+
+No legacy layout parser is implemented; supporting these would require
+separate header/block-table discovery and possibly big-endian readers.
