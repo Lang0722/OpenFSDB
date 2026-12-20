@@ -281,6 +281,15 @@ path `$trans_root.stream1` and total 5 exact variables against
   `512 + sorted_enum_rank` mapping fits riscv exactly but gives cpu.fsdb's
   six enums 512..517 instead of its oracle 515..520, so dtid assignment
   depends on more than the field-block enum order and was left unresolved.
+  Ghidra decompilation of `ffrDisk::__EncodeRealDTIdcodeToVrtlDTIdcode`
+  (libnffr offset 0x4e9792) shows why: these `dtid` values are virtualized
+  through piecewise boundary arrays at `ffrData20+0x1d10` (minimum real id
+  per interval) and `+0x1d18` (corresponding virtual minimum): for a real
+  id inside interval i, `vrtl = real + vmin[i] - rmin[i]`.  If
+  `*(ffrData20+0x18c0) != -1`, a single-shift fast path is used instead.
+  Reconstructing those interval tables at load time is still required; the
+  field-block enum rank alone is not enough (which is why cpu's six enums
+  start at 515 while riscv's 22 start at 512).
 
 
 ### 6.0 type 0x0e field-type vector (soc.fsdb)
