@@ -410,6 +410,27 @@ disk (fields: type, NodeGetNext, 0x28-byte subnode blk_idx/session) rather
 than the maxStart descriptor.  A 6.0 var value stream is the ordered sequence
 of these VCC container subnodes across several value blocks.
 
+
+### Round-30: subnode array memory and block21/off14656 fields
+
+GDB stopped at `ffrDisk::ReadVCOnDemand(ffrVar*, void*&, ...)` for id1 and read
+the passed node: `node = *(void**)rdx = 0x...eec8`.  Its first qwords mirror
+the descriptor: `+0x00` low flags `0x40000005` / high count `0x00098859`
+(624729), `+0x10` high close `0x00bea6e0`, `+0x18` high max_delta `0x14`,
+and `+0x20` is a pointer to `0x...f2a0`.
+
+Dumping the pointer target shows the subnode array data.  Within its first
+0x80 bytes are the block-chain state: at `p+0x60` a qword
+`0x0000001500000000` (high dword 21) and at `p+0x70` value `0x3940` (14656),
+exactly the GDB SetBlk values block_idx21/off14656.  With a 0x28-byte stride
+this is subnode offset+0x10 (blk_idx) and +0x20 (blk_off); the contiguous
+array also includes a zero initial subnode and pointer fields.  This is
+direct proof that the multi-block chain is stored as an array of
+ffrVCCTNRNodeUnion subnodes inside the type0xc container, not generated on the
+fly.  Next target: exact 0x28-byte subnode field map via the
+NavDBGetBlkIdx/NavDBGetBlkOff getters and the container array count/base
+fields.
+
 ## Maintainer tips
 
 * The oracle is a test-time tool only and lives outside this repository.
